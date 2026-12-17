@@ -1,0 +1,1901 @@
+================================================================================
+PROJECT: AI 모델 성능 진단 및 개선 파이프라인 (코디세이 A6-02)
+PURPOSE: Google NotebookLM 업로드용 순수 프로덕션 소스 코드 통합본
+INCLUDED: src/*.py (2단 주석 포함, 테스트/가이드 제외)
+================================================================================
+
+
+################################################################################
+# FILE: src/__init__.py
+################################################################################
+
+"""AI 모델 성능 진단 및 개선 파이프라인 패키지 (트랙 A: 전이 학습, 트랙 B: 시계열 예측)."""
+
+
+################################################################################
+# FILE: src/config.py
+################################################################################
+
+"""전역 설정, 경로, 하이퍼파라미터 및 난수 시드 고정 모듈."""
+
+# [1차]: dataclass 데코레이터와 가변 기본값(field) 생성 도구를 표준 라이브러리에서 임포트합니다.
+# [2차]: 설정값들을 깔끔하게 정리해 담을 '규격화된 서류 양식' 제작 도구를 꺼내옵니다.
+from dataclasses import dataclass, field
+# [1차]: 운영체제에 독립적인 경로 객체(Path)를 제공하는 pathlib 모듈을 임포트합니다.
+# [2차]: 윈도우(\)와 맥(/) 주소 표기 차이를 자동으로 맞춰주는 스마트 내비게이션을 불러옵니다.
+from pathlib import Path
+# [1차]: 파이썬 기본 난수 생성기(random) 모듈을 임포트합니다.
+# [2차]: 주사위를 굴리는 파이썬 기본 도구를 가져옵니다.
+import random
+# [1차]: 정적 타입 힌트(Dict, List, Tuple)를 위해 typing 모듈을 임포트합니다.
+# [2차]: 변수 안에 어떤 자료가 들어갈지 미리 붙여두는 '내용물 라벨 스티커'를 가져옵니다.
+from typing import Dict, List, Tuple
+
+# [1차]: 수치 배열 연산 라이브러리 NumPy를 np 별칭으로 임포트합니다.
+# [2차]: 엑셀 표처럼 숫자를 초고속으로 계산해 주는 공학용 계산기를 불러옵니다.
+import numpy as np
+# [1차]: 딥러닝 프레임워크 PyTorch를 임포트합니다.
+# [2차]: 인공신경망(CNN, LSTM, GRU)을 조립하고 학습시키는 핵심 엔진을 불러옵니다.
+import torch
+
+
+# [1차]: 현재 파일의 절대경로를 기준으로 두 단계 상위 디렉터리(저장소 루트)를 계산합니다.
+# [2차]: 내 방(src/config.py)에서 현관문(프로젝트 루트 폴더) 주소를 자동으로 찾아 기록합니다.
+PROJECT_ROOT = Path(__file__).resolve().parent.parent
+# [1차]: 데이터, 실험 결과, 다이어그램, 스터디 문서가 저장될 하위 디렉터리 경로를 정의합니다.
+# [2차]: 집 안의 각 방(데이터 창고, 결과 전시실, 그림 작업실, 공부방) 문패를 달아둡니다.
+DATA_DIR = PROJECT_ROOT / "data"
+OUTPUT_DIR = PROJECT_ROOT / "outputs"
+DIAGRAM_DIR = PROJECT_ROOT / "diagrams"
+STUDY_DIR = PROJECT_ROOT / "study"
+
+
+# [1차]: Oxford Flowers 102 원본 클래스 ID(0~101) 중 시각적 변별력 실험용 8개 클래스를 매핑합니다.
+# [2차]: 102종의 꽃 도감 중에서 서로 닮아 헷갈리기 좋은 연꽃·수련·장미 등 8종을 골라 이름표를 붙입니다.
+SELECTED_FLOWER_CLASSES: Dict[int, str] = {
+    40: "Barbeton Daisy",
+    45: "Wallflower",
+    50: "Petunia",
+    72: "Water Lily",
+    73: "Rose",
+    77: "Lotus",
+    82: "Hibiscus",
+    87: "Cyclamen",
+}
+
+
+# [1차]: 과제 명세서의 권장 오차 분석 5대 태그 카테고리를 리스트 상수로 정의합니다.
+# [2차]: 모델이 틀린 이유를 분류해 붙일 5가지 종류의 포스트잇(원인 스티커) 목록을 미리 준비합니다.
+ERROR_TAG_CATEGORIES: List[str] = [
+    "데이터 품질",
+    "배경/잡음",
+    "클래스 유사성",
+    "라벨 오류",
+    "모델 한계",
+]
+
+
+# [1차]: 트랙 A(이미지 전이 학습)의 하이퍼파라미터를 한곳에 모으는 dataclass를 선언합니다.
+# [2차]: 요리 시작 전 재료 분량(사진 크기, 클래스당 장수, 학습 횟수 등)을 적어둔 레시피 카드입니다.
+@dataclass
+class TrackAConfig:
+    """트랙 A (Few-shot 이미지 전이 학습) 설정."""
+
+    # [1차]: 재현성 보장을 위한 난수 시드와 입력 이미지 리사이즈 크기(160x160)를 지정합니다.
+    # [2차]: 매번 같은 결과를 얻기 위한 주사위 번호(42)와 사진 규격(가로세로 160칸)입니다.
+    seed: int = 42
+    image_size: int = 160
+    # [1차]: Few-shot 제약(클래스당 50장 미만)을 준수하여 Train 30, Validation 20, Test 60장을 할당합니다.
+    # [2차]: 꽃 종류당 교과서(Train) 30장, 모의고사(Validation) 20장, 수능(Test) 60장으로 나눕니다.
+    train_per_class: int = 30
+    val_per_class: int = 20
+    test_per_class: int = 60
+    # [1차]: 미니배치 크기와 4가지 비교 모델별 학습 에폭(Epoch) 수를 지정합니다.
+    # [2차]: 한 번에 묶어 공부할 사진 수(32장)와 각 모델이 교과서를 몇 회독할지 정합니다.
+    batch_size: int = 32
+    epochs_scratch: int = 12
+    epochs_linear: int = 12
+    epochs_finetune_basic: int = 10
+    epochs_finetune_improved: int = 14
+    # [1차]: 각 학습 전략별 학습률(Learning Rate)과 차등 학습률(백본 1e-4, 분류기 1e-3)을 설정합니다.
+    # [2차]: 모델이 정답을 향해 걷는 보폭 크기입니다. 이미 똑똑한 백본은 조심조심(1e-4), 새 분류기는 큼직하게(1e-3) 걷습니다.
+    lr_scratch: float = 1e-3
+    lr_linear: float = 1e-3
+    lr_finetune_basic: float = 5e-4
+    lr_finetune_backbone: float = 1e-4
+    lr_finetune_head: float = 1e-3
+    # [1차]: 과적합 억제를 위한 L2 가중치 감쇠(Weight Decay)와 드롭아웃(Dropout) 비율을 지정합니다.
+    # [2차]: 기출문제 통째 암기를 막기 위해 가중치에 벌금을 매기고(1e-3), 학습 때 뉴런 40%를 랜덤 휴식시킵니다.
+    weight_decay_improved: float = 1e-3
+    dropout_improved: float = 0.4
+    # [1차]: 인스턴스 간 딕셔너리 공유를 막기 위해 default_factory로 클래스 매핑 복사본을 생성합니다.
+    # [2차]: 설정 카드를 복사할 때 원본 꽃 목록이 훼손되지 않도록 새 사본을 만들어 넣어줍니다.
+    selected_classes: Dict[int, str] = field(
+        default_factory=lambda: dict(SELECTED_FLOWER_CLASSES)
+    )
+
+
+# [1차]: 트랙 B(시계열 주가 예측)의 기간, 분할 비율, 베이스라인·RNN 하이퍼파라미터를 정의합니다.
+# [2차]: 주식 예측 실험에 필요한 기간, 시험 분할 비율, 예측 모델 세팅을 모아둔 설정판입니다.
+@dataclass
+class TrackBConfig:
+    """트랙 B (시계열 예측 및 베이스라인 비교) 설정."""
+
+    # [1차]: 시드(42), 대상 종목(AAPL), 최소 3년 이상 기준을 충족하는 6년 수집 기간을 설정합니다.
+    # [2차]: 애플(AAPL) 주식의 6년치 일기장을 불러와 재현 가능하게 분석하도록 지정합니다.
+    seed: int = 42
+    ticker: str = "AAPL"
+    start_date: str = "2020-01-01"
+    end_date: str = "2025-12-31"
+    # [1차]: 시간순 Train/Validation/Test 분할 비율(7:1:2)과 입력 시퀀스 윈도우 길이(20거래일)를 설정합니다.
+    # [2차]: 과거 70%로 공부하고, 중간 10%로 점검한 뒤, 최근 20%로 실전 평가하며, 매번 직전 20일치 흐름을 보고 내일을 맞춥니다.
+    split_ratios: Tuple[float, float, float] = (0.7, 0.1, 0.2)
+    window_size: int = 20
+    # [1차]: 베이스라인 파라미터 가이드에 따라 SMA(5/10/20일), EMA(0.1/0.3/0.5), 선형회귀 지연값(5일)을 정의합니다.
+    # [2차]: 딥러닝과 공정하게 겨룰 통계 베이스라인 선수들의 스펙(평균 기간, 가중치 등)을 적어둡니다.
+    sma_windows: Tuple[int, ...] = (5, 10, 20)
+    ema_alphas: Tuple[float, ...] = (0.1, 0.3, 0.5)
+    lr_lags: int = 5
+    # [1차]: RNN(LSTM/GRU)의 은닉 상태 크기(64), 레이어 깊이(2층), 배치 크기, 최대 에폭, 학습률을 설정합니다.
+    # [2차]: 기억 수첩의 칸 수(64칸), 수첩 층수(2층), 공부 횟수(최대 35회독)를 정합니다.
+    hidden_size: int = 64
+    num_layers: int = 2
+    batch_size: int = 32
+    epochs_rnn: int = 35
+    learning_rate: float = 1e-3
+    # [1차]: 개선 모델의 정규화(Dropout 0.2, Weight Decay 1e-4) 및 조기 종료 인내 횟수(8회)를 설정합니다.
+    # [2차]: 모의고사 점수가 8번 연속 안 오르면 과적합 전에 공부를 멈추는(Early Stopping) 안전장치입니다.
+    dropout_improved: float = 0.2
+    weight_decay_improved: float = 1e-4
+    early_stopping_patience: int = 8
+
+
+# [1차]: Python random, NumPy, PyTorch(CPU/CUDA)의 난수 생성 시드를 일괄 고정하는 함수입니다.
+# [2차]: 누가 언제 실행해도 똑같은 주사위 눈금이 나오도록 모든 난수 기계의 태엽을 42번 위치에 맞춰둡니다.
+def set_global_seed(seed: int = 42) -> None:
+    """실험 재현성을 위해 Python, NumPy, PyTorch 난수 시드를 고정합니다."""
+    random.seed(seed)
+    np.random.seed(seed)
+    torch.manual_seed(seed)
+    if torch.cuda.is_available():
+        torch.cuda.manual_seed_all(seed)
+
+
+# [1차]: 프로젝트 실행에 필요한 data, outputs, diagrams, study 폴더가 없으면 생성합니다.
+# [2차]: 결과물을 저장할 서랍장이 아직 없다면 미리 4개의 서랍을 조립해 둡니다.
+def ensure_directories() -> None:
+    """프로젝트 실행에 필요한 출력/데이터 디렉터리를 생성합니다."""
+    for directory in (DATA_DIR, OUTPUT_DIR, DIAGRAM_DIR, STUDY_DIR):
+        directory.mkdir(parents=True, exist_ok=True)
+
+
+################################################################################
+# FILE: src/data_loader.py
+################################################################################
+
+"""트랙 A(Oxford Flowers 102 Few-shot) 및 트랙 B(yfinance 시계열) 데이터 로더 및 누수 방지 전처리 모듈."""
+
+# [1차]: 파일 경로 처리(Path), 환경변수 설정(os), 파일 복사(shutil), 타입 힌트를 임포트합니다.
+# [2차]: 파일 정리, 인증서 경로 보정, 변수 라벨링에 필요한 표준 도구들을 꺼내옵니다.
+from pathlib import Path
+import os
+import shutil
+from typing import Dict, List, Tuple
+
+# [1차]: 배열 연산(numpy), 테이블 데이터(pandas), 이미지 로딩(PIL), 정규화(MinMaxScaler)를 임포트합니다.
+# [2차]: 숫자 배열, 엑셀 표, 사진 파일, 0~1 눈금 맞추기 도구를 불러옵니다.
+import numpy as np
+import pandas as pd
+from PIL import Image
+from sklearn.preprocessing import MinMaxScaler
+# [1차]: PyTorch 텐서, 커스텀 Dataset 기반 클래스, torchvision 데이터셋/전처리 변환기를 임포트합니다.
+# [2차]: 딥러닝 모델에 사진을 먹이기 좋은 규격으로 다듬어 주는 주방 도구들을 가져옵니다.
+import torch
+from torch.utils.data import Dataset
+from torchvision import datasets, transforms
+
+from src.config import DATA_DIR, TrackAConfig, TrackBConfig
+
+
+# [1차]: ImageNet 사전학습 모델(ResNet18)이 학습될 때 사용된 RGB 채널별 평균과 표준편차 상수입니다.
+# [2차]: ResNet18이 원래 쓰던 '색감 안경'의 도수입니다. 새 사진도 이 기준에 맞춰야 모델이 색을 정확히 읽습니다.
+IMAGENET_MEAN = (0.485, 0.456, 0.406)
+IMAGENET_STD = (0.229, 0.224, 0.225)
+
+
+# [1차]: (이미지 경로, 정수 라벨) 리스트를 PyTorch DataLoader가 순회할 수 있도록 감싸는 커스텀 Dataset입니다.
+# [2차]: 사진 파일 주소록을 받아 요청한 번호의 사진을 꺼내 전처리한 뒤 모델에게 건네주는 '사진 배달부'입니다.
+class FlowerSubsetDataset(Dataset):
+    """선별된 꽃 이미지 경로와 리매핑된 클래스 라벨을 로드하는 PyTorch Dataset."""
+
+    def __init__(
+        self,
+        samples: List[Tuple[str, int]],
+        transform: transforms.Compose | None = None,
+    ) -> None:
+        # [1차]: 샘플 목록과 이미지 변환 파이프라인을 인스턴스 속성에 저장합니다.
+        # [2차]: 배달할 사진 명단과 사진 보정 필터를 배달부 가방에 챙겨둡니다.
+        self.samples = samples
+        self.transform = transform
+
+    def __len__(self) -> int:
+        # [1차]: 데이터셋에 포함된 전체 이미지 개수를 반환합니다.
+        # [2차]: 가방 안에 사진이 총 몇 장 들어있는지 알려줍니다.
+        return len(self.samples)
+
+    def __getitem__(self, idx: int) -> Tuple[torch.Tensor, int, str]:
+        # [1차]: idx 위치의 이미지를 RGB 3채널로 열고 지정된 transform을 적용해 (텐서, 라벨, 경로)를 반환합니다.
+        # [2차]: 요청한 번호의 사진을 열어 흑백/투명 채널이 섞이지 않게 RGB로 통일한 뒤 숫자 행렬로 바꿔 건넵니다.
+        img_path, label = self.samples[idx]
+        with Image.open(img_path) as img:
+            rgb_img = img.convert("RGB")
+        if self.transform is not None:
+            tensor = self.transform(rgb_img)
+        else:
+            tensor = transforms.ToTensor()(rgb_img)
+        return tensor, label, img_path
+
+
+# [1차]: 기본 전처리(크기 통일+정규화)와 과적합 방지용 데이터 증강 파이프라인을 딕셔너리로 반환합니다.
+# [2차]: 똑같은 꽃 사진 30장을 돌리고 뒤집고 밝기를 살짝 바꿔 '수백 장처럼 보이게 만드는 사진 변신 필터'를 조립합니다.
+def get_vision_transforms(image_size: int = 160) -> Dict[str, transforms.Compose]:
+    """학습용(기본/증강) 및 검증·테스트용 이미지 전처리 파이프라인을 반환합니다."""
+    # [1차]: Resize -> Tensor(0~1) -> ImageNet 평균/표준편차 정규화로 구성된 기본 변환입니다.
+    # [2차]: 사진 크기를 규격대로 맞추고 모델이 좋아하는 숫자 범위로 깔끔하게 정돈합니다.
+    basic_transform = transforms.Compose(
+        [
+            transforms.Resize((image_size, image_size)),
+            transforms.ToTensor(),
+            transforms.Normalize(IMAGENET_MEAN, IMAGENET_STD),
+        ]
+    )
+    # [1차]: 무작위 크롭(75~100%), 좌우 반전(50%), 회전(±20도), 밝기/대비/채도 변형을 결합한 증강 파이프라인입니다.
+    # [2차]: 꽃을 살짝 확대하거나 좌우로 뒤집고 조명 밝기를 바꿔, 모델이 배경을 외우지 못하게 훈련시키는 장치입니다.
+    augmented_transform = transforms.Compose(
+        [
+            transforms.RandomResizedCrop(image_size, scale=(0.75, 1.0)),
+            transforms.RandomHorizontalFlip(p=0.5),
+            transforms.RandomRotation(degrees=20),
+            transforms.ColorJitter(brightness=0.25, contrast=0.25, saturation=0.2),
+            transforms.ToTensor(),
+            transforms.Normalize(IMAGENET_MEAN, IMAGENET_STD),
+        ]
+    )
+    return {
+        "train_basic": basic_transform,
+        "train_augmented": augmented_transform,
+        "eval": basic_transform,
+    }
+
+
+# [1차]: Oxford Flowers 102를 다운로드하고, 선택된 8개 클래스에 대해 시드 고정 Few-shot 분할을 생성합니다.
+# [2차]: 거대한 꽃 도감에서 우리가 고른 8종만 추려 교과서(30장)·모의고사(20장)·수능(60장)으로 공정하게 나눕니다.
+def prepare_flowers_fewshot_splits(
+    config: TrackAConfig,
+    data_root: Path | None = None,
+) -> Tuple[Dict[str, List[Tuple[str, int]]], List[str]]:
+    """Oxford Flowers 102에서 선택된 클래스의 Few-shot Train/Validation/Test 분할을 생성합니다.
+
+    클래스당 Train 샘플 수는 반드시 50장 미만(기본 30장)으로 제한합니다.
+    """
+    # [1차]: 과제 제약조건(클래스당 50장 미만)을 코드 레벨에서 강제 검증합니다.
+    # [2차]: 실수로 50장 이상 학습시켜 Few-shot 규칙을 어기지 않도록 입구에서 막아주는 안전바입니다.
+    if config.train_per_class >= 50:
+        raise ValueError("Few-shot 요구사항 위반: 클래스당 Train 이미지는 50장 미만이어야 합니다.")
+
+    root = data_root or (DATA_DIR / "raw")
+    root.mkdir(parents=True, exist_ok=True)
+
+    # [1차]: Flowers102 공식 train/val/test 세 분할의 파일 경로를 선택한 클래스별로 모두 수집합니다.
+    # [2차]: 흩어져 있는 3개의 꽃 사진 앨범에서 우리가 고른 8종의 사진 경로를 한 바구니에 모읍니다.
+    class_to_paths: Dict[int, List[str]] = {cls_id: [] for cls_id in config.selected_classes}
+    for split_name in ("train", "val", "test"):
+        ds = datasets.Flowers102(root=str(root), split=split_name, download=True)
+        for img_path, raw_label in zip(ds._image_files, ds._labels):
+            label_int = int(raw_label)
+            if label_int in class_to_paths:
+                class_to_paths[label_int].append(str(img_path))
+
+    # [1차]: 고정 시드 난수 생성기를 만들고, 원본 클래스 ID를 0~7 연속 정수로 리매핑합니다.
+    # [2차]: 40번, 45번처럼 들쭉날쭉한 도감 번호를 모델이 다루기 쉽게 0번~7번 새 출석번호로 정리합니다.
+    rng = np.random.default_rng(config.seed)
+    sorted_orig_ids = sorted(config.selected_classes.keys())
+    class_names = [config.selected_classes[cid] for cid in sorted_orig_ids]
+
+    splits: Dict[str, List[Tuple[str, int]]] = {"train": [], "validation": [], "test": []}
+    needed = config.train_per_class + config.val_per_class + config.test_per_class
+
+    # [1차]: 각 클래스의 중복 제거된 경로를 무작위 셔플한 뒤 겹치지 않게 Train/Validation/Test로 슬라이싱합니다.
+    # [2차]: 같은 사진이 공부용과 시험용에 중복으로 들어가지 않도록 카드를 잘 섞어 순서대로 딱 나눠 담습니다.
+    for new_label, orig_id in enumerate(sorted_orig_ids):
+        paths = sorted(set(class_to_paths[orig_id]))
+        if len(paths) < needed:
+            raise ValueError(
+                f"클래스 {orig_id}({config.selected_classes[orig_id]}) 이미지 부족: "
+                f"{len(paths)} < {needed}"
+            )
+        perm = rng.permutation(len(paths))
+        shuffled = [paths[i] for i in perm]
+
+        t_end = config.train_per_class
+        v_end = t_end + config.val_per_class
+        te_end = v_end + config.test_per_class
+
+        splits["train"].extend((p, new_label) for p in shuffled[:t_end])
+        splits["validation"].extend((p, new_label) for p in shuffled[t_end:v_end])
+        splits["test"].extend((p, new_label) for p in shuffled[v_end:te_end])
+
+    return splits, class_names
+
+
+# [1차]: Windows 한글 사용자명 경로에서 libcurl(yfinance 내부)이 cacert.pem을 못 읽는 curl(77) 오류를 우회합니다.
+# [2차]: 한글이 섞인 폴더 주소를 못 읽는 외국 배달부(libcurl)를 위해 보안 인증서를 영문 전용 주소로 안내해 줍니다.
+def _ensure_ascii_ca_bundle() -> None:
+    """Windows 비ASCII(한글) 사용자 경로에서 libcurl/yfinance SSL 오류(curl 77)를 방어합니다."""
+    try:
+        import certifi
+
+        src_ca = Path(certifi.where())
+        if str(src_ca).isascii():
+            return
+        for candidate in (
+            Path("C:/anaconda/Lib/site-packages/certifi/cacert.pem"),
+            Path("C:/anaconda/Library/ssl/cacert.pem"),
+        ):
+            if candidate.exists() and str(candidate).isascii():
+                os.environ["CURL_CA_BUNDLE"] = str(candidate)
+                os.environ["SSL_CERT_FILE"] = str(candidate)
+                return
+        fallback = Path("C:/Windows/Temp/codyssey_cacert.pem")
+        shutil.copy2(src_ca, fallback)
+        os.environ["CURL_CA_BUNDLE"] = str(fallback)
+        os.environ["SSL_CERT_FILE"] = str(fallback)
+    except Exception:
+        pass
+
+
+# [1차]: 로컬 CSV 캐시가 있으면 즉시 로드하고, 없으면 yfinance API에서 주가를 다운로드해 CSV로 저장합니다.
+# [2차]: 이미 다운받아 둔 주식 엑셀 파일이 있으면 바로 열고, 없으면 야후 파이낸스에서 받아 서랍에 보관해 둡니다.
+def fetch_or_load_stock_data(
+    config: TrackBConfig,
+    csv_path: Path | None = None,
+) -> pd.DataFrame:
+    """yfinance로 주가 일봉 데이터를 수집하고 로컬 CSV로 캐싱합니다. 오프라인 시 CSV 폴백."""
+    target_csv = csv_path or (DATA_DIR / "timeseries" / f"{config.ticker.lower()}_daily.csv")
+    target_csv.parent.mkdir(parents=True, exist_ok=True)
+
+    df: pd.DataFrame | None = None
+    if target_csv.exists():
+        df = pd.read_csv(target_csv, parse_dates=["Date"])
+    else:
+        try:
+            _ensure_ascii_ca_bundle()
+            import yfinance as yf
+
+            # [1차]: 지정 종목과 기간의 수정주가(auto_adjust=True) 일봉 데이터를 다운로드합니다.
+            # [2차]: 액면분할이나 배당까지 깔끔히 반영된 수정 주가 데이터를 인터넷에서 받아옵니다.
+            raw = yf.download(
+                config.ticker,
+                start=config.start_date,
+                end=config.end_date,
+                progress=False,
+                auto_adjust=True,
+            )
+            if raw is None or raw.empty:
+                raise RuntimeError(f"yfinance에서 {config.ticker} 데이터를 가져오지 못했습니다.")
+            # [1차]: yfinance 최신 버전의 MultiIndex 컬럼 구조를 단일 컬럼명으로 평탄화합니다.
+            # [2차]: 2단으로 복잡하게 쌓인 엑셀 표 제목줄을 깔끔한 1줄짜리 제목으로 펴줍니다.
+            if isinstance(raw.columns, pd.MultiIndex):
+                raw.columns = [col[0] for col in raw.columns]
+            raw = raw.reset_index()
+            raw = raw[["Date", "Open", "High", "Low", "Close", "Volume"]].dropna()
+            raw.to_csv(target_csv, index=False, encoding="utf-8")
+            df = raw
+        except Exception as exc:
+            raise RuntimeError(
+                f"주가 데이터 수집 실패({exc}). 네트워크 연결 또는 로컬 CSV({target_csv})를 확인하세요."
+            ) from exc
+
+    # [1차]: 날짜 오름차순 정렬, 중복 날짜 제거, 결측치 제거 후 인덱스를 초기화합니다.
+    # [2차]: 일기장이 날짜 순서대로 빠짐없이 정렬되도록 정리 정돈을 마칩니다.
+    df = df.sort_values("Date").drop_duplicates(subset=["Date"]).dropna().reset_index(drop=True)
+    return df
+
+
+# [1차]: 과거 시점 정보만 사용하는 인과적(Causal) 기술적 지표 5종을 파생 피쳐로 추가합니다.
+# [2차]: 내일 주가를 절대 훔쳐보지 않고, 오직 '어제까지의 기록'으로만 수익률·이동평균·변동성 지표를 계산합니다.
+def add_causal_timeseries_features(df: pd.DataFrame) -> pd.DataFrame:
+    """미래 정보 누수 없이 과거 시점만 참조하는 인과적(Causal) 시계열 피쳐를 생성합니다.
+
+    생성 피쳐:
+    - Return_1d: 직전 거래일 대비 종가 수익률
+    - MA_5: 최근 5일 단순 이동평균 (현재 시점 포함 과거 5일)
+    - MA_20: 최근 20일 단순 이동평균 (현재 시점 포함 과거 20일)
+    - Volatility_10: 최근 10일 수익률 표준편차
+    - Volume_Log: 거래량 로그 변환
+    """
+    feat_df = df.copy()
+    feat_df["Return_1d"] = feat_df["Close"].pct_change(1)
+    feat_df["MA_5"] = feat_df["Close"].rolling(window=5, min_periods=5).mean()
+    feat_df["MA_20"] = feat_df["Close"].rolling(window=20, min_periods=20).mean()
+    feat_df["Volatility_10"] = feat_df["Return_1d"].rolling(window=10, min_periods=10).std()
+    feat_df["Volume_Log"] = np.log1p(feat_df["Volume"].clip(lower=0.0))
+    # [1차]: 초기 19일간 이동평균 계산 불가로 발생하는 NaN 행을 제거합니다.
+    # [2차]: 20일 평균을 계산할 수 없는 맨 앞 빈칸 날짜들은 깔끔하게 잘라냅니다.
+    feat_df = feat_df.dropna().reset_index(drop=True)
+    return feat_df
+
+
+# [1차]: 시계열 DataFrame을 셔플 없이 시간 순서대로 Train / Validation / Test로 분할합니다.
+# [2차]: 과거 70% -> 중간 10% -> 최근 20% 순서대로 시간의 흐름을 칼같이 지켜 자릅니다(절대 섞지 않음!).
+def split_timeseries_chronological(
+    df: pd.DataFrame,
+    ratios: Tuple[float, float, float] = (0.7, 0.1, 0.2),
+) -> Tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
+    """시계열 데이터를 셔플 없이 시간순으로 Train / Validation / Test 분할합니다."""
+    if not np.isclose(sum(ratios), 1.0, atol=1e-6):
+        raise ValueError(f"분할 비율 합은 1.0이어야 합니다. 현재: {ratios}")
+    if "Date" in df.columns and not df["Date"].is_monotonic_increasing:
+        raise ValueError("Data Leakage 방지 위반: 시계열 데이터가 시간순으로 정렬되어 있지 않습니다.")
+
+    n_total = len(df)
+    if n_total < 50:
+        raise ValueError(f"시계열 샘플 수가 너무 적습니다: {n_total}")
+
+    train_end = int(n_total * ratios[0])
+    val_end = train_end + int(n_total * ratios[1])
+
+    train_df = df.iloc[:train_end].copy().reset_index(drop=True)
+    val_df = df.iloc[train_end:val_end].copy().reset_index(drop=True)
+    test_df = df.iloc[val_end:].copy().reset_index(drop=True)
+    return train_df, val_df, test_df
+
+
+# [1차]: MinMaxScaler.fit()을 오직 Train 구간에만 수행하고, Validation/Test에는 transform()만 적용합니다.
+# [2차]: '줄자 눈금(최솟값~최댓값)'은 오직 과거 학습 구간에서만 만들고, 미래 구간은 그 줄자로 재기만 해서 미래 정보 누수를 막습니다.
+def fit_transform_leak_free(
+    train_df: pd.DataFrame,
+    val_df: pd.DataFrame,
+    test_df: pd.DataFrame,
+    feature_cols: List[str],
+) -> Tuple[np.ndarray, np.ndarray, np.ndarray, MinMaxScaler]:
+    """Scaler.fit()을 오직 Train 구간에만 수행하여 Data Leakage를 원천 차단합니다."""
+    scaler = MinMaxScaler()
+    train_scaled = scaler.fit_transform(train_df[feature_cols].to_numpy(dtype=np.float64))
+    val_scaled = scaler.transform(val_df[feature_cols].to_numpy(dtype=np.float64))
+    test_scaled = scaler.transform(test_df[feature_cols].to_numpy(dtype=np.float64))
+    return train_scaled, val_scaled, test_scaled, scaler
+
+
+# [1차]: 과거 [t-W .. t-1] 구간을 입력 X로, 시점 t의 가격(direct) 또는 가격 변화량(delta)을 정답 y로 묶습니다.
+# [2차]: 직전 20일치 차트를 한 장의 문제 카드로 만들고, 바로 다음 날 주가(또는 등락폭)를 뒷면 정답으로 적습니다.
+def create_sliding_windows(
+    scaled_features: np.ndarray,
+    raw_close: np.ndarray,
+    window_size: int,
+    target_mode: str = "direct",
+) -> Tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Look-ahead Bias 없이 과거 [t-W .. t-1] 입력으로 시점 t를 예측하는 윈도우를 생성합니다.
+
+    Returns:
+        X: (N, window_size, n_features)
+        y: (N,) - direct 모드면 scaled_features[t, 0], delta 모드면 raw_close[t] - raw_close[t-1]
+        prev_close: (N,) - 시점 t-1의 실제 원 스케일 종가 (delta 역변환 및 기준점 확인용)
+    """
+    if len(scaled_features) <= window_size:
+        raise ValueError(
+            f"데이터 길이({len(scaled_features)})가 window_size({window_size})보다 커야 합니다."
+        )
+    if target_mode not in ("direct", "delta"):
+        raise ValueError(f"지원하지 않는 target_mode입니다: {target_mode}")
+
+    x_list: List[np.ndarray] = []
+    y_list: List[float] = []
+    prev_list: List[float] = []
+
+    # [1차]: 시점 t를 window_size부터 끝까지 한 칸씩 밀며 [t-W : t] 슬라이싱으로 미래값 혼입을 원천 차단합니다.
+    # [2차]: 20칸짜리 창틀을 하루씩 오른쪽으로 밀면서, 창틀 안에는 반드시 '어제까지'의 데이터만 들어가게 합니다.
+    for t in range(window_size, len(scaled_features)):
+        x_list.append(scaled_features[t - window_size : t])
+        prev_list.append(float(raw_close[t - 1]))
+        if target_mode == "direct":
+            y_list.append(float(scaled_features[t, 0]))
+        else:
+            y_list.append(float(raw_close[t] - raw_close[t - 1]))
+
+    return (
+        np.asarray(x_list, dtype=np.float32),
+        np.asarray(y_list, dtype=np.float32),
+        np.asarray(prev_list, dtype=np.float64),
+    )
+
+
+################################################################################
+# FILE: src/diagnosis.py
+################################################################################
+
+"""편향/분산 자동 진단, 베이스라인 대비 개선율 정량화 및 오차 분석 통계 모듈."""
+
+# [1차]: 요소별 등장 횟수를 자동 집계하는 Counter와 타입 힌트 도구를 임포트합니다.
+# [2차]: 오답 원인 스티커가 종류별로 몇 장씩 붙었는지 빠르게 세어주는 계수기를 꺼내옵니다.
+from collections import Counter
+from typing import Any, Dict, List
+
+
+# [1차]: 에폭별 Train/Validation Loss 기록을 받아 편향(High Bias)과 분산(High Variance) 상태를 자동 판별합니다.
+# [2차]: 연습문제(Train)와 모의고사(Validation) 성적표를 보고 '공부 부족'인지 '기출 암기병'인지 진단하는 AI 의사 함수입니다.
+def diagnose_bias_variance(
+    train_losses: List[float],
+    val_losses: List[float],
+    high_loss_threshold: float = 0.8,
+    gap_ratio_threshold: float = 0.35,
+    min_abs_gap: float = 0.0,
+) -> Dict[str, Any]:
+    """Train Loss와 Validation Loss 격차를 기반으로 High Bias / High Variance 상태를 진단합니다."""
+    # [1차]: 빈 리스트가 들어오면 인덱스 오류를 막기 위해 명시적으로 ValueError를 발생시킵니다.
+    # [2차]: 성적표가 백지라면 진단을 내릴 수 없으니 바로 경고를 울립니다.
+    if not train_losses or not val_losses:
+        raise ValueError("train_losses와 val_losses는 비어 있을 수 없습니다.")
+
+    # [1차]: 마지막 에폭의 Train/Validation Loss, 최저 Validation Loss, 절대 격차(gap), 상대 격차 비율을 계산합니다.
+    # [2차]: 최종 연습 오답률, 최종 모의고사 오답률, 둘 사이의 점수 차이(격차)를 수치로 뽑아냅니다.
+    final_train = float(train_losses[-1])
+    final_val = float(val_losses[-1])
+    best_val = float(min(val_losses))
+    gap = final_val - final_train
+    relative_gap = gap / max(abs(final_train), 1e-8)
+
+    # [1차]: Train과 Validation Loss가 모두 임계치 이상이면 High Bias(과소적합)로 판정합니다.
+    # [2차]: 연습문제도 못 풀고 모의고사도 못 풀면 '기초 실력 부족(과소적합)'으로 진단합니다.
+    if final_train >= high_loss_threshold and final_val >= high_loss_threshold:
+        status = "High Bias (Underfitting)"
+        recommendation = "모델 복잡도 증가, 사전학습 백본 활용, 에폭 수 확대 또는 학습률 재조정"
+    # [1차]: Validation Loss가 Train보다 최소 절대 격차 이상 크고 상대 격차 비율도 높으면 High Variance(과적합)로 판정합니다.
+    # [2차]: 연습문제는 100점인데 모의고사만 뚝 떨어지면 '기출문제 통째 암기병(과적합)'으로 진단합니다.
+    elif gap > min_abs_gap and relative_gap >= gap_ratio_threshold:
+        status = "High Variance (Overfitting)"
+        recommendation = "데이터 증강(Data Augmentation), Dropout/Weight Decay 정규화, Early Stopping 또는 부분 동결"
+    # [1차]: 두 기준 모두에 해당하지 않으면 편향과 분산이 균형 잡힌 Balanced(Good Fit) 상태로 판정합니다.
+    # [2차]: 연습과 모의고사 둘 다 오답이 적고 점수 차이도 작으면 '실전 준비 완료(건강)'로 진단합니다.
+    else:
+        status = "Balanced (Good Fit)"
+        recommendation = "현재 편향과 분산의 균형이 양호함. 미세 튜닝 및 오차 분석 기반 데이터 품질 개선 유지"
+
+    # [1차]: 리포트와 JSON 저장에 바로 활용할 수 있도록 진단 수치와 처방전을 딕셔너리로 반환합니다.
+    # [2차]: 진단 결과와 해결 처방전을 깔끔한 '건강검진 결과표' 형태로 돌려줍니다.
+    return {
+        "final_train_loss": round(final_train, 6),
+        "final_validation_loss": round(final_val, 6),
+        "best_validation_loss": round(best_val, 6),
+        "loss_gap": round(gap, 6),
+        "relative_gap_ratio": round(relative_gap, 4),
+        "diagnosis": status,
+        "recommendation": recommendation,
+    }
+
+
+# [1차]: 낮을수록 좋은 오차 지표(MAE, RMSE, MAPE)에 대해 베이스라인 대비 개선율(%)을 계산합니다.
+# [2차]: 기존 선수(베이스라인)보다 새 선수(딥러닝)가 실수를 몇 %나 줄였는지 계산하는 성적 비교기입니다.
+def compute_improvement_pct(baseline_error: float, model_error: float) -> float:
+    """오차 지표(MAE, RMSE, MAPE 등 낮을수록 좋은 지표) 기준 베이스라인 대비 개선율(%)을 계산합니다.
+
+    양수(+%)면 모델이 베이스라인보다 우수(오차 감소), 음수(-%)면 열세(오차 증가)를 의미합니다.
+    """
+    # [1차]: 분모가 0 이하인 비정상 입력을 사전에 차단하여 ZeroDivisionError를 방어합니다.
+    # [2차]: 0으로 나누는 수학적 오류를 막기 위해 기준 오차가 양수인지 먼저 확인합니다.
+    if baseline_error <= 0:
+        raise ValueError("baseline_error는 0보다 커야 합니다.")
+    # [1차]: (기준 오차 - 모델 오차) / 기준 오차 * 100을 소수점 둘째 자리까지 반올림합니다.
+    # [2차]: 오차가 10에서 4로 줄었다면 (10-4)/10 = +60.0% 개선되었다고 알려줍니다.
+    return round(((baseline_error - model_error) / baseline_error) * 100.0, 2)
+
+
+# [1차]: 높을수록 좋은 정확도(Accuracy) 지표에 대해 베이스라인 대비 상대 향상률(%)을 계산합니다.
+# [2차]: 56% 맞히던 모델이 95.6% 맞히게 되었을 때 성적이 몇 %나 껑충 뛰었는지 계산합니다.
+def compute_accuracy_gain_pct(baseline_acc: float, model_acc: float) -> float:
+    """정확도(높을수록 좋은 지표) 기준 베이스라인 대비 상대 향상률(%) 및 퍼센트포인트 차이를 계산합니다."""
+    if baseline_acc <= 0:
+        return round(model_acc * 100.0, 2)
+    return round(((model_acc - baseline_acc) / baseline_acc) * 100.0, 2)
+
+
+# [1차]: 오분류 레코드 목록에서 tag 필드 빈도를 집계해 건수와 비율(%) 통계를 반환합니다.
+# [2차]: 오답 노트에 붙은 원인 스티커들을 종류별로 모아 '가장 큰 실패 원인 1위'를 뽑아주는 통계표 생성기입니다.
+def summarize_error_tags(error_records: List[Dict[str, Any]]) -> Dict[str, Any]:
+    """오차 분석 태깅 레코드 리스트에서 카테고리별 건수와 비율 통계를 집계합니다."""
+    total = len(error_records)
+    counter = Counter(rec["tag"] for rec in error_records)
+    breakdown = []
+    # [1차]: 빈도 내림차순(most_common)으로 순회하며 각 태그의 건수와 백분율을 리스트에 담습니다.
+    # [2차]: 가장 많이 틀린 원인부터 1등, 2등 순서대로 개수와 비중(%)을 정리합니다.
+    for tag, count in counter.most_common():
+        pct = round((count / total) * 100.0, 2) if total > 0 else 0.0
+        breakdown.append({"tag": tag, "count": count, "percentage": pct})
+
+    return {
+        "total_misclassified_analyzed": total,
+        "tag_breakdown": breakdown,
+    }
+
+
+################################################################################
+# FILE: src/track_a_vision.py
+################################################################################
+
+"""트랙 A: Few-shot 이미지 전이 학습(Scratch CNN, Linear Probing, Fine-tuning) 및 오분류 추출 모듈."""
+
+# [1차]: 최고 성능 시점의 모델 가중치를 독립 복제하기 위한 deepcopy와 타입 힌트를 임포트합니다.
+# [2차]: 시험 점수가 가장 잘 나왔던 순간의 '기억 스냅샷'을 안전하게 복사해 두는 도구를 꺼내옵니다.
+from copy import deepcopy
+from typing import Any, Dict, List, Tuple
+
+import numpy as np
+# [1차]: PyTorch 신경망(nn), 배치 로더(DataLoader), 사전학습 비전 모델(torchvision.models)을 임포트합니다.
+# [2차]: 인공신경망 블록, 문제지 배달부, 이미 120만 장을 공부한 ResNet18 두뇌를 불러옵니다.
+import torch
+from torch import nn
+from torch.utils.data import DataLoader
+from torchvision import models
+
+from src.config import TrackAConfig
+from src.diagnosis import diagnose_bias_variance
+
+
+# [1차]: 사전학습 없이 3개 Conv-BN-ReLU-Pool 블록과 선형 분류기로 구성된 경량 CNN 베이스라인입니다.
+# [2차]: 아무 배경지식 없이 처음부터 꽃 사진 30장만 보고 스스로 특징을 깨우쳐야 하는 '백지 신입생' 모델입니다.
+class ScratchCNN(nn.Module):
+    """사전 학습 없이 처음부터 학습하는 3-블록 경량 CNN 베이스라인 모델."""
+
+    def __init__(self, num_classes: int) -> None:
+        super().__init__()
+        # [1차]: 3채널 RGB 입력을 32 -> 64 -> 128 채널로 확장하며 공간 크기를 줄이는 특징 추출기입니다.
+        # [2차]: 3x3 돋보기로 사진을 세 번 훑으면서 선·색감·모양 특징을 압축해 뽑아내는 눈(시각 피질)입니다.
+        self.features = nn.Sequential(
+            nn.Conv2d(3, 32, kernel_size=3, padding=1),
+            nn.BatchNorm2d(32),
+            nn.ReLU(inplace=True),
+            nn.MaxPool2d(2),
+            nn.Conv2d(32, 64, kernel_size=3, padding=1),
+            nn.BatchNorm2d(64),
+            nn.ReLU(inplace=True),
+            nn.MaxPool2d(2),
+            nn.Conv2d(64, 128, kernel_size=3, padding=1),
+            nn.BatchNorm2d(128),
+            nn.ReLU(inplace=True),
+            nn.AdaptiveAvgPool2d((1, 1)),
+        )
+        # [1차]: 128차원 특징 벡터를 1차원으로 편 뒤 num_classes(8개) 로짓으로 매핑하는 분류기입니다.
+        # [2차]: 눈이 뽑아낸 128개의 힌트를 종합해 8가지 꽃 중 무엇인지 최종 투표하는 판단 부서입니다.
+        self.classifier = nn.Sequential(
+            nn.Flatten(),
+            nn.Linear(128, num_classes),
+        )
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        # [1차]: 입력 텐서 x를 특징 추출기와 분류기 순서로 통과시켜 클래스별 점수(Logits)를 반환합니다.
+        # [2차]: 사진을 눈으로 보고(features) 머리로 어떤 꽃인지 점수(classifier)를 매겨 내놓습니다.
+        x = self.features(x)
+        return self.classifier(x)
+
+
+# [1차]: ImageNet 사전학습 ResNet18의 동결(requires_grad) 범위와 분류기 구조를 mode별로 구성합니다.
+# [2차]: 이미 120만 장 사진을 본 베테랑(ResNet18)을 데려와, 어느 뇌 부위를 고정하고 어디만 새로 공부시킬지 세팅합니다.
+def build_resnet18_transfer(
+    num_classes: int,
+    mode: str = "linear_probing",
+    dropout: float = 0.4,
+    pretrained: bool = True,
+) -> nn.Module:
+    """ResNet18 사전 학습 모델을 전이 학습 전략(mode)에 맞게 구성합니다.
+
+    지원 모드:
+    - linear_probing: 백본 전체 동결(requires_grad=False), 마지막 fc 레이어만 학습
+    - finetune_basic: 전체 레이어 해제(Full Fine-tuning), 드롭아웃 미적용
+    - finetune_improved: 하위 레이어(conv1~layer2) 동결, 상위 레이어(layer3~layer4)+fc만 해제 및 Dropout 적용
+    """
+    weights = models.ResNet18_Weights.DEFAULT if pretrained else None
+    model = models.resnet18(weights=weights)
+    in_features = model.fc.in_features
+
+    # [1차]: Linear Probing — 백본 모든 가중치의 기울기 계산을 끄고, 새 출력층(fc)만 교체합니다.
+    # [2차]: 베테랑의 눈(백본)은 그대로 얼려두고, 마지막 꽃 이름표 붙이는 손(fc)만 새로 가르칩니다.
+    if mode == "linear_probing":
+        for param in model.parameters():
+            param.requires_grad = False
+        model.fc = nn.Linear(in_features, num_classes)
+    # [1차]: Full Fine-tuning — 모든 레이어의 requires_grad=True로 열어 전체 가중치를 미세 조정합니다.
+    # [2차]: 베테랑의 뇌 전체를 열어 꽃 도감에 맞게 다시 공부시킵니다(데이터가 적으면 과적합 위험!).
+    elif mode == "finetune_basic":
+        for param in model.parameters():
+            param.requires_grad = True
+        model.fc = nn.Linear(in_features, num_classes)
+    # [1차]: Improved Fine-tuning — 범용 하위층(conv1~layer2)은 동결, 고수준 상위층(layer3~layer4)+Dropout+fc만 학습합니다.
+    # [2차]: 선·모서리 보는 기초 시력은 보존하고, 꽃잎 모양을 구분하는 고급 영역만 Dropout 안전장치와 함께 미세 조정합니다.
+    elif mode == "finetune_improved":
+        for param in model.parameters():
+            param.requires_grad = False
+        for name, param in model.named_parameters():
+            if name.startswith(("layer3", "layer4")):
+                param.requires_grad = True
+        model.fc = nn.Sequential(
+            nn.Dropout(p=dropout),
+            nn.Linear(in_features, num_classes),
+        )
+    else:
+        raise ValueError(f"지원하지 않는 전이 학습 모드입니다: {mode}")
+
+    return model
+
+
+# [1차]: requires_grad=True인 학습 가능 파라미터 수와 전체 파라미터 수를 집계해 튜플로 반환합니다.
+# [2차]: 전체 뇌세포 중에서 실제로 이번 공부에 참여하는 활성 뇌세포가 몇 개인지 세어봅니다.
+def count_trainable_parameters(model: nn.Module) -> Tuple[int, int]:
+    """모델의 (학습 가능 파라미터 수, 전체 파라미터 수)를 반환합니다."""
+    trainable = sum(p.numel() for p in model.parameters() if p.requires_grad)
+    total = sum(p.numel() for p in model.parameters())
+    return trainable, total
+
+
+# [1차]: 추론 모드(eval + no_grad)로 DataLoader 전체를 평가하고, 필요 시 오분류 샘플의 메타데이터를 수집합니다.
+# [2차]: 시험 채점 모드로 평균 오답률과 정답률을 매기고, 틀린 문제들은 오답 노트(misclassified)에 따로 적어둡니다.
+def _evaluate_loader(
+    model: nn.Module,
+    loader: DataLoader,
+    criterion: nn.Module,
+    device: torch.device,
+    class_names: List[str] | None = None,
+    collect_misclassified: bool = False,
+) -> Tuple[float, float, List[Dict[str, Any]]]:
+    """주어진 DataLoader에 대해 평균 Loss, 정확도, 그리고 선택적으로 오분류 샘플 목록을 반환합니다."""
+    model.eval()
+    running_loss = 0.0
+    correct = 0
+    total = 0
+    misclassified: List[Dict[str, Any]] = []
+
+    with torch.no_grad():
+        for images, labels, paths in loader:
+            images = images.to(device)
+            labels = labels.to(device)
+            logits = model(images)
+            loss = criterion(logits, labels)
+            # [1차]: 로짓에 softmax를 적용해 클래스별 확률 분포를 구하고, 최대 확률(신뢰도)과 예측 클래스를 추출합니다.
+            # [2차]: 점수를 0~100% 확신도로 변환해 모델이 가장 자신 있게 찍은 꽃 이름과 확신도를 기록합니다.
+            probs = torch.softmax(logits, dim=1)
+            confs, preds = torch.max(probs, dim=1)
+
+            batch_size = labels.size(0)
+            running_loss += float(loss.item()) * batch_size
+            correct += int((preds == labels).sum().item())
+            total += batch_size
+
+            # [1차]: 예측(pred_idx)이 정답(true_idx)과 다른 샘플의 경로·신뢰도·정답확률을 오차 분석용으로 저장합니다.
+            # [2차]: 틀린 사진의 주소, 원래 정답, 모델이 착각한 답, 그리고 얼마나 확신했는지를 오답 카드에 적습니다.
+            if collect_misclassified:
+                for i in range(batch_size):
+                    true_idx = int(labels[i].item())
+                    pred_idx = int(preds[i].item())
+                    if pred_idx != true_idx:
+                        misclassified.append(
+                            {
+                                "image_path": str(paths[i]),
+                                "true_label": true_idx,
+                                "true_name": class_names[true_idx] if class_names else str(true_idx),
+                                "pred_label": pred_idx,
+                                "pred_name": class_names[pred_idx] if class_names else str(pred_idx),
+                                "confidence": round(float(confs[i].item()), 4),
+                                "true_prob": round(float(probs[i, true_idx].item()), 4),
+                            }
+                        )
+
+    avg_loss = running_loss / max(total, 1)
+    accuracy = correct / max(total, 1)
+    return avg_loss, accuracy, misclassified
+
+
+# [1차]: 에폭 루프를 돌며 학습/검증 Loss·정확도를 기록하고, 최저 Validation Loss 가중치를 복원해 Test 평가합니다.
+# [2차]: 교과서 공부 -> 모의고사 채점 -> 최고 성적 스냅샷 저장을 반복한 뒤, 가장 똑똑했던 상태로 수능(Test)을 봅니다.
+def train_vision_experiment(
+    model: nn.Module,
+    train_loader: DataLoader,
+    val_loader: DataLoader,
+    test_loader: DataLoader,
+    class_names: List[str],
+    epochs: int,
+    optimizer: torch.optim.Optimizer,
+    device: torch.device,
+    experiment_name: str,
+) -> Dict[str, Any]:
+    """단일 비전 실험의 학습, Validation 추적, 최적 가중치 복원 및 Test 평가를 수행합니다."""
+    model = model.to(device)
+    criterion = nn.CrossEntropyLoss()
+    trainable_params, total_params = count_trainable_parameters(model)
+
+    history: Dict[str, List[float]] = {
+        "train_loss": [],
+        "validation_loss": [],
+        "train_acc": [],
+        "validation_acc": [],
+    }
+    best_val_loss = float("inf")
+    best_state = deepcopy(model.state_dict())
+
+    for _ in range(epochs):
+        model.train()
+        running_loss = 0.0
+        correct = 0
+        total = 0
+
+        for images, labels, _ in train_loader:
+            images = images.to(device)
+            labels = labels.to(device)
+
+            # [1차]: 이전 기울기 초기화 -> 순전파 -> 손실 계산 -> 역전파 -> 가중치 갱신의 5단계 학습 스텝입니다.
+            # [2차]: 지난 오답 메모 지우기 -> 문제 풀기 -> 채점 -> 틀린 원인 추적 -> 실력 업데이트의 한 바퀴입니다.
+            optimizer.zero_grad()
+            logits = model(images)
+            loss = criterion(logits, labels)
+            loss.backward()
+            optimizer.step()
+
+            batch_size = labels.size(0)
+            running_loss += float(loss.item()) * batch_size
+            preds = logits.argmax(dim=1)
+            correct += int((preds == labels).sum().item())
+            total += batch_size
+
+        train_loss = running_loss / max(total, 1)
+        train_acc = correct / max(total, 1)
+        val_loss, val_acc, _ = _evaluate_loader(model, val_loader, criterion, device)
+
+        history["train_loss"].append(round(train_loss, 5))
+        history["validation_loss"].append(round(val_loss, 5))
+        history["train_acc"].append(round(train_acc, 4))
+        history["validation_acc"].append(round(val_acc, 4))
+
+        # [1차]: Validation Loss가 역대 최저를 경신할 때마다 모델 가중치 스냅샷을 갱신합니다.
+        # [2차]: 모의고사 성적이 최고 신기록을 세울 때마다 그때의 뇌 상태를 백업해 둡니다.
+        if val_loss < best_val_loss:
+            best_val_loss = val_loss
+            best_state = deepcopy(model.state_dict())
+
+    # [1차]: 저장해 둔 최적 가중치를 로드하여 단 한 번 Test 세트를 평가하고 편향/분산 진단을 수행합니다.
+    # [2차]: 최고 컨디션의 백업을 불러와 실전 수능을 치르고, 건강검진(편향/분산 진단) 결과를 첨부합니다.
+    model.load_state_dict(best_state)
+    test_loss, test_acc, misclassified = _evaluate_loader(
+        model,
+        test_loader,
+        criterion,
+        device,
+        class_names=class_names,
+        collect_misclassified=True,
+    )
+    diagnosis = diagnose_bias_variance(
+        history["train_loss"],
+        history["validation_loss"],
+        high_loss_threshold=1.0,
+        gap_ratio_threshold=0.4,
+        min_abs_gap=0.12,
+    )
+
+    return {
+        "experiment_name": experiment_name,
+        "trainable_params": trainable_params,
+        "total_params": total_params,
+        "history": history,
+        "best_validation_loss": round(best_val_loss, 5),
+        "best_validation_acc": round(max(history["validation_acc"]), 4),
+        "test_loss": round(test_loss, 5),
+        "test_acc": round(test_acc, 4),
+        "misclassified_count": len(misclassified),
+        "misclassified_samples": misclassified,
+        "diagnosis": diagnosis,
+    }
+
+
+# [1차]: 전이 학습 전략별로 적절한 옵티마이저(Adam vs 차등 학습률 AdamW)를 생성해 반환합니다.
+# [2차]: 이미 훈련된 백본에는 작은 보폭(1e-4), 새 분류기에는 큰 보폭(1e-3)을 주는 맞춤형 학습 코치를 배정합니다.
+def build_optimizer_for_mode(
+    model: nn.Module,
+    mode: str,
+    config: TrackAConfig,
+) -> torch.optim.Optimizer:
+    """전이 학습 전략에 맞는 옵티마이저(단일 학습률 vs 차등 학습률)를 생성합니다."""
+    if mode == "scratch":
+        return torch.optim.Adam(model.parameters(), lr=config.lr_scratch)
+    if mode == "linear_probing":
+        return torch.optim.Adam(model.fc.parameters(), lr=config.lr_linear)
+    if mode == "finetune_basic":
+        return torch.optim.Adam(model.parameters(), lr=config.lr_finetune_basic)
+    if mode == "finetune_improved":
+        backbone_params = [
+            p for n, p in model.named_parameters() if p.requires_grad and not n.startswith("fc")
+        ]
+        head_params = [p for n, p in model.named_parameters() if p.requires_grad and n.startswith("fc")]
+        return torch.optim.AdamW(
+            [
+                {"params": backbone_params, "lr": config.lr_finetune_backbone},
+                {"params": head_params, "lr": config.lr_finetune_head},
+            ],
+            weight_decay=config.weight_decay_improved,
+        )
+    raise ValueError(f"지원하지 않는 옵티마이저 모드입니다: {mode}")
+
+
+################################################################################
+# FILE: src/track_b_timeseries.py
+################################################################################
+
+"""트랙 B: 시계열 4대 베이스라인(Naive, SMA, EMA, Linear Regression) 및 RNN(LSTM/GRU) 예측 모듈."""
+
+# [1차]: 최적 가중치 백업용 deepcopy와 타입 힌트 도구를 임포트합니다.
+# [2차]: 최고 성능 순간을 복사해 둘 사진기와 변수 라벨 도구를 불러옵니다.
+from copy import deepcopy
+from typing import Any, Dict, List, Tuple
+
+import numpy as np
+# [1차]: 지연값 기반 선형 회귀 베이스라인을 위한 scikit-learn LinearRegression을 임포트합니다.
+# [2차]: 직선 추세로 주가를 예측하는 통계 베이스라인 선수를 불러옵니다.
+from sklearn.linear_model import LinearRegression
+import torch
+from torch import nn
+from torch.utils.data import DataLoader, TensorDataset
+
+from src.config import TrackBConfig
+from src.diagnosis import compute_improvement_pct, diagnose_bias_variance
+
+
+# [1차]: 실제값(y_true)과 예측값(y_pred) 배열로 MAE, RMSE, MAPE(%) 3대 회귀 오차 지표를 계산합니다.
+# [2차]: 예측이 실제 주가와 평균 몇 달러(MAE), 큰 실수 가중 몇 달러(RMSE), 몇 %(MAPE) 어긋났는지 채점합니다.
+def evaluate_regression_metrics(
+    y_true: np.ndarray,
+    y_pred: np.ndarray,
+) -> Dict[str, float]:
+    """시계열 예측 성능을 MAE, RMSE, MAPE(%) 지표로 계산합니다."""
+    yt = np.asarray(y_true, dtype=np.float64)
+    yp = np.asarray(y_pred, dtype=np.float64)
+    if yt.shape != yp.shape:
+        raise ValueError(f"y_true{yt.shape}와 y_pred{yp.shape}의 크기가 일치하지 않습니다.")
+
+    abs_err = np.abs(yt - yp)
+    mae = float(np.mean(abs_err))
+    rmse = float(np.sqrt(np.mean((yt - yp) ** 2)))
+    # [1차]: 실제값이 0에 가까울 때 0 나눗셈(ZeroDivision)이 발생하지 않도록 분모 하한 1e-8을 적용합니다.
+    # [2차]: 혹시 가격이 0원인 날이 있어도 계산기가 폭발하지 않도록 아주 작은 안전 바닥(1e-8)을 깔아둡니다.
+    mape = float(np.mean(abs_err / np.maximum(np.abs(yt), 1e-8)) * 100.0)
+    return {
+        "mae": round(mae, 4),
+        "rmse": round(rmse, 4),
+        "mape": round(mape, 4),
+    }
+
+
+# [1차]: Naive Forecast — 시점 t의 예측값으로 직전 시점 t-1의 실제값을 그대로 슬라이싱해 반환합니다.
+# [2차]: "내일 주가도 어제랑 똑같을 거야"라고 예측하는 가장 단순하지만 금융 시장에선 의외로 강력한 기준선입니다.
+def predict_naive(close_series: np.ndarray, start_idx: int) -> np.ndarray:
+    """Naive Forecast: 직전 시점 값 y(t-1)을 그대로 예측값으로 사용합니다."""
+    return np.asarray(close_series[start_idx - 1 : len(close_series) - 1], dtype=np.float64)
+
+
+# [1차]: 단순 이동평균(SMA) — 각 시점 t에 대해 직전 window일([t-window : t])의 산술 평균을 계산합니다.
+# [2차]: 최근 5일/10일/20일 치 주가를 공평하게 더해 평균 낸 값으로 오늘 가격을 예측합니다.
+def predict_sma(close_series: np.ndarray, start_idx: int, window: int) -> np.ndarray:
+    """단순 이동평균(SMA): 최근 window일의 평균값으로 시점 t를 예측합니다."""
+    if window > start_idx:
+        raise ValueError(f"SMA window({window})는 start_idx({start_idx}) 이하이어야 합니다.")
+    preds = [float(np.mean(close_series[t - window : t])) for t in range(start_idx, len(close_series))]
+    return np.asarray(preds, dtype=np.float64)
+
+
+# [1차]: 지수 이동평균(EMA) — 재귀식 ema[t] = alpha*y(t-1) + (1-alpha)*ema[t-1]로 최근 값에 높은 가중치를 둡니다.
+# [2차]: 옛날 기억은 서서히 흐려지고 어제 가격(alpha 비중)을 더 민감하게 반영하는 '신선도 우선 평균'입니다.
+def predict_ema(close_series: np.ndarray, start_idx: int, alpha: float) -> np.ndarray:
+    """지수 이동평균(EMA): 최근 값에 가중치 alpha를 부여해 순차 갱신한 값으로 시점 t를 예측합니다."""
+    if not (0.0 < alpha <= 1.0):
+        raise ValueError(f"EMA alpha는 (0, 1] 범위여야 합니다. 현재: {alpha}")
+    ema_vals = np.zeros(len(close_series), dtype=np.float64)
+    ema_vals[0] = float(close_series[0])
+    for t in range(1, len(close_series)):
+        ema_vals[t] = alpha * float(close_series[t - 1]) + (1.0 - alpha) * ema_vals[t - 1]
+    return ema_vals[start_idx:]
+
+
+# [1차]: Train 구간의 직전 n_lags일 가격을 입력 피쳐로 선형 회귀를 학습하고, Test 구간을 누수 없이 예측합니다.
+# [2차]: 과거 5일치 가격에 각각 가중치를 곱해 다음 날 가격을 맞추는 직선 공식을 Train에서만 배워 Test에 적용합니다.
+def predict_linear_regression_lag(
+    train_close: np.ndarray,
+    test_close: np.ndarray,
+    start_idx: int,
+    n_lags: int = 5,
+) -> np.ndarray:
+    """Train 구간의 지연값(lag feature)만으로 LinearRegression을 학습하고 Test 구간을 예측합니다."""
+    if n_lags > start_idx:
+        raise ValueError(f"n_lags({n_lags})는 start_idx({start_idx}) 이하이어야 합니다.")
+
+    x_train = np.array([train_close[t - n_lags : t] for t in range(n_lags, len(train_close))])
+    y_train = np.array([train_close[t] for t in range(n_lags, len(train_close))])
+
+    reg = LinearRegression()
+    reg.fit(x_train, y_train)
+
+    x_test = np.array([test_close[t - n_lags : t] for t in range(start_idx, len(test_close))])
+    return np.asarray(reg.predict(x_test), dtype=np.float64)
+
+
+# [1차]: 딥러닝 모델 학습 전 4대 베이스라인(총 8개 설정)을 동일한 Test 구간에서 선행 평가합니다.
+# [2차]: 딥러닝 선수가 출전하기 전에 먼저 통계 베이스라인 8명의 기준 기록을 같은 운동장(Test)에서 측정합니다.
+def run_all_baselines(
+    train_close: np.ndarray,
+    test_close: np.ndarray,
+    config: TrackBConfig,
+) -> Tuple[Dict[str, Dict[str, float]], Dict[str, np.ndarray]]:
+    """딥러닝 학습 전에 4대 베이스라인 모델(Naive, SMA, EMA, Linear Regression)을 먼저 평가합니다."""
+    start_idx = config.window_size
+    y_true = test_close[start_idx:]
+
+    predictions: Dict[str, np.ndarray] = {}
+    metrics: Dict[str, Dict[str, float]] = {}
+
+    predictions["Naive Forecast"] = predict_naive(test_close, start_idx)
+    for w in config.sma_windows:
+        predictions[f"SMA (w={w})"] = predict_sma(test_close, start_idx, window=w)
+    for a in config.ema_alphas:
+        predictions[f"EMA (a={a})"] = predict_ema(test_close, start_idx, alpha=a)
+    predictions[f"Linear Regression (lag={config.lr_lags})"] = predict_linear_regression_lag(
+        train_close,
+        test_close,
+        start_idx=start_idx,
+        n_lags=config.lr_lags,
+    )
+
+    for name, pred in predictions.items():
+        metrics[name] = evaluate_regression_metrics(y_true, pred)
+
+    return metrics, predictions
+
+
+# [1차]: 시퀀스 입력 (batch, seq_len, input_size)을 받아 마지막 타임스텝 은닉 상태로 스칼라 예측값을 출력하는 RNN입니다.
+# [2차]: 20일치 주가 흐름을 하루씩 읽어 기억 수첩에 요약한 뒤, 마지막 날 수첩 내용을 보고 내일 값을 예측하는 모델입니다.
+class RNNForecaster(nn.Module):
+    """시계열 예측용 LSTM 또는 GRU 회귀 모델."""
+
+    def __init__(
+        self,
+        input_size: int,
+        hidden_size: int = 64,
+        num_layers: int = 2,
+        rnn_type: str = "LSTM",
+        dropout: float = 0.0,
+    ) -> None:
+        super().__init__()
+        self.rnn_type = rnn_type.upper()
+        # [1차]: PyTorch RNN은 num_layers > 1일 때만 내부 dropout을 허용하므로 조건부로 설정합니다.
+        # [2차]: 2층 이상 쌓았을 때만 층 사이에 드롭아웃(휴식 장치)을 끼워 넣어 과적합을 줄입니다.
+        rnn_dropout = dropout if num_layers > 1 else 0.0
+        if self.rnn_type == "LSTM":
+            self.rnn = nn.LSTM(
+                input_size=input_size,
+                hidden_size=hidden_size,
+                num_layers=num_layers,
+                batch_first=True,
+                dropout=rnn_dropout,
+            )
+        elif self.rnn_type == "GRU":
+            self.rnn = nn.GRU(
+                input_size=input_size,
+                hidden_size=hidden_size,
+                num_layers=num_layers,
+                batch_first=True,
+                dropout=rnn_dropout,
+            )
+        else:
+            raise ValueError(f"지원하지 않는 RNN 유형입니다: {rnn_type}")
+
+        # [1차]: 최종 은닉 벡터(hidden_size)에 Dropout과 선형 회귀층을 적용해 단일 스칼라 예측값을 산출합니다.
+        # [2차]: 기억 수첩의 64개 요약 숫자를 하나로 합쳐 최종 예측 금액(또는 등락폭)을 계산합니다.
+        self.head = nn.Sequential(
+            nn.Dropout(p=dropout),
+            nn.Linear(hidden_size, 1),
+        )
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        # [1차]: RNN 전체 시퀀스 출력 중 마지막 시점(-1)의 은닉 상태만 슬라이싱해 회귀 헤드에 전달합니다.
+        # [2차]: 20일치를 다 읽고 난 '20일째 최종 요약본'만 꺼내어 내일 예측값을 산출합니다.
+        out, _ = self.rnn(x)
+        last_hidden = out[:, -1, :]
+        return self.head(last_hidden).squeeze(-1)
+
+
+# [1차]: MinMaxScaler로 0~1 정규화된 0번 컬럼(Close) 예측값을 원래 USD 가격 스케일로 역변환합니다.
+# [2차]: 0~1 눈금으로 줄여둔 모델의 예측 숫자를 다시 실제 달러($) 가격표로 되돌려놓습니다.
+def inverse_close_from_scaled(scaled_values: np.ndarray, scaler: Any) -> np.ndarray:
+    """MinMaxScaler로 정규화된 첫 번째 열(Close)을 원 스케일(USD)로 역변환합니다."""
+    n_features = scaler.n_features_in_
+    dummy = np.zeros((len(scaled_values), n_features), dtype=np.float64)
+    dummy[:, 0] = scaled_values
+    return scaler.inverse_transform(dummy)[:, 0]
+
+
+# [1차]: 단일 RNN 실험을 시간순 DataLoader(shuffle=False)로 학습하고, Early Stopping 및 원 스케일 Test 평가를 수행합니다.
+# [2차]: 과거 순서 그대로 차트를 공부하며, 모의고사 오차가 더 이상 안 줄면 일찍 멈춘 뒤 실제 달러 기준으로 채점합니다.
+def train_rnn_experiment(
+    x_train: np.ndarray,
+    y_train: np.ndarray,
+    x_val: np.ndarray,
+    y_val: np.ndarray,
+    x_test: np.ndarray,
+    y_test_raw_close: np.ndarray,
+    prev_test_close: np.ndarray,
+    scaler: Any,
+    rnn_type: str,
+    target_mode: str,
+    hidden_size: int,
+    num_layers: int,
+    dropout: float,
+    weight_decay: float,
+    epochs: int,
+    batch_size: int,
+    learning_rate: float,
+    early_stopping_patience: int,
+    device: torch.device,
+    experiment_name: str,
+) -> Dict[str, Any]:
+    """단일 RNN(LSTM/GRU) 실험을 학습하고 원 스케일 Test 지표와 편향/분산 진단을 반환합니다."""
+    model = RNNForecaster(
+        input_size=x_train.shape[2],
+        hidden_size=hidden_size,
+        num_layers=num_layers,
+        rnn_type=rnn_type,
+        dropout=dropout,
+    ).to(device)
+
+    # [1차]: 시계열 인과성 보존을 위해 shuffle=False로 고정한 배치 로더를 생성합니다.
+    # [2차]: 날짜 순서를 절대 섞지 않고 과거부터 차례대로 묶어 학습시킵니다.
+    train_loader = DataLoader(
+        TensorDataset(torch.from_numpy(x_train), torch.from_numpy(y_train)),
+        batch_size=batch_size,
+        shuffle=False,
+    )
+    x_val_t = torch.from_numpy(x_val).to(device)
+    y_val_t = torch.from_numpy(y_val).to(device)
+    x_test_t = torch.from_numpy(x_test).to(device)
+
+    criterion = nn.MSELoss()
+    optimizer = torch.optim.AdamW(model.parameters(), lr=learning_rate, weight_decay=weight_decay)
+
+    history: Dict[str, List[float]] = {"train_loss": [], "validation_loss": []}
+    best_val_loss = float("inf")
+    best_state = deepcopy(model.state_dict())
+    no_improve = 0
+
+    for _ in range(epochs):
+        model.train()
+        running = 0.0
+        n_samples = 0
+        for bx, by in train_loader:
+            bx = bx.to(device)
+            by = by.to(device)
+            optimizer.zero_grad()
+            pred = model(bx)
+            loss = criterion(pred, by)
+            loss.backward()
+            # [1차]: RNN 학습 시 기울기 폭발(Exploding Gradient)을 막기 위해 L2 노름을 1.0으로 클리핑합니다.
+            # [2차]: 역전파 충격이 너무 커져 가중치가 망가지지 않도록 속도 제한장치(최대 1.0)를 걸어둡니다.
+            torch.nn.utils.clip_grad_norm_(model.parameters(), max_norm=1.0)
+            optimizer.step()
+            running += float(loss.item()) * len(bx)
+            n_samples += len(bx)
+
+        train_loss = running / max(n_samples, 1)
+        model.eval()
+        with torch.no_grad():
+            val_loss = float(criterion(model(x_val_t), y_val_t).item())
+
+        history["train_loss"].append(round(train_loss, 6))
+        history["validation_loss"].append(round(val_loss, 6))
+
+        # [1차]: Validation Loss 개선 시 스냅샷을 저장하고, patience 연속 미개선 시 Early Stopping으로 중단합니다.
+        # [2차]: 모의고사 점수가 계속 제자리걸음이면 과적합이 심해지기 전에 공부를 조기 종료합니다.
+        if val_loss < best_val_loss:
+            best_val_loss = val_loss
+            best_state = deepcopy(model.state_dict())
+            no_improve = 0
+        else:
+            no_improve += 1
+            if early_stopping_patience > 0 and no_improve >= early_stopping_patience:
+                break
+
+    model.load_state_dict(best_state)
+    model.eval()
+    with torch.no_grad():
+        raw_preds = model(x_test_t).cpu().numpy().astype(np.float64)
+
+    # [1차]: direct 모드는 스케일 역변환, delta 모드는 전일 실제 종가 + 예측 변화량으로 원 달러 가격을 복원합니다.
+    # [2차]: '직접 가격'은 눈금을 달러로 되돌리고, '변화량'은 어제 주가에 예측 등락폭을 더해 최종 달러 가격을 만듭니다.
+    if target_mode == "direct":
+        y_pred_usd = inverse_close_from_scaled(raw_preds, scaler)
+    else:
+        y_pred_usd = prev_test_close + raw_preds
+
+    test_metrics = evaluate_regression_metrics(y_test_raw_close, y_pred_usd)
+    high_thresh = 0.05 if target_mode == "direct" else 25.0
+    diagnosis = diagnose_bias_variance(
+        history["train_loss"],
+        history["validation_loss"],
+        high_loss_threshold=high_thresh,
+        gap_ratio_threshold=0.5,
+    )
+
+    return {
+        "experiment_name": experiment_name,
+        "rnn_type": rnn_type,
+        "target_mode": target_mode,
+        "epochs_ran": len(history["train_loss"]),
+        "history": history,
+        "best_validation_loss": round(best_val_loss, 6),
+        "test_metrics": test_metrics,
+        "predictions": y_pred_usd,
+        "diagnosis": diagnosis,
+    }
+
+
+# [1차]: RMSE 기준 최우수 딥러닝 모델을 선정해 모든 베이스라인 대비 MAE/RMSE/MAPE 개선율(%) 표를 생성합니다.
+# [2차]: 우리 팀 최고 에이스 딥러닝 선수가 각 베이스라인 선수보다 오차를 몇 %나 줄였는지 성적 비교표를 만듭니다.
+def build_baseline_comparison_summary(
+    baseline_metrics: Dict[str, Dict[str, float]],
+    dl_metrics: Dict[str, Dict[str, float]],
+) -> List[Dict[str, Any]]:
+    """최우수 딥러닝 모델이 각 베이스라인 대비 몇 % 우수한지 MAE/RMSE/MAPE 개선율을 집계합니다."""
+    best_dl_name = min(dl_metrics.keys(), key=lambda k: dl_metrics[k]["rmse"])
+    best_dl = dl_metrics[best_dl_name]
+
+    rows: List[Dict[str, Any]] = []
+    for base_name, base_m in baseline_metrics.items():
+        rows.append(
+            {
+                "baseline_model": base_name,
+                "best_dl_model": best_dl_name,
+                "baseline_mae": base_m["mae"],
+                "dl_mae": best_dl["mae"],
+                "mae_improvement_pct": compute_improvement_pct(base_m["mae"], best_dl["mae"]),
+                "baseline_rmse": base_m["rmse"],
+                "dl_rmse": best_dl["rmse"],
+                "rmse_improvement_pct": compute_improvement_pct(base_m["rmse"], best_dl["rmse"]),
+                "baseline_mape": base_m["mape"],
+                "dl_mape": best_dl["mape"],
+                "mape_improvement_pct": compute_improvement_pct(base_m["mape"], best_dl["mape"]),
+            }
+        )
+    return rows
+
+
+################################################################################
+# FILE: src/visualizer.py
+################################################################################
+
+"""필수 실험 결과 시각화 4종 생성 모듈 (Loss 곡선, 예측 vs 실제, 베이스라인 비교, 오분류 갤러리)."""
+
+# [1차]: 파일 경로(Path), 타입 힌트, 비대화형(Agg) Matplotlib 백엔드, NumPy, PIL Image를 임포트합니다.
+# [2차]: 화면 창을 띄우지 않고 고해상도 그림 파일(.png)만 깔끔하게 저장하는 그래픽 화구를 준비합니다.
+from pathlib import Path
+from typing import Any, Dict, List
+
+import matplotlib
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
+import numpy as np
+from PIL import Image
+
+
+# [1차]: 시스템에 설치된 한글 글꼴(Malgun Gothic 등)을 탐색해 rcParams에 적용하고 음수 기호 깨짐을 방지합니다.
+# [2차]: 그래프 속 한글 제목이 네모(□□)로 깨지지 않도록 OS에 맞는 한글 폰트를 자동으로 찾아 장착합니다.
+def configure_korean_font() -> None:
+    """Windows/macOS/Linux 환경에서 깨짐 없이 한글과 음수 기호를 출력하도록 폰트를 설정합니다."""
+    candidates = ["Malgun Gothic", "AppleGothic", "NanumGothic", "DejaVu Sans"]
+    from matplotlib import font_manager
+
+    available = {f.name for f in font_manager.fontManager.ttflist}
+    for font_name in candidates:
+        if font_name in available:
+            plt.rcParams["font.family"] = font_name
+            break
+    plt.rcParams["axes.unicode_minus"] = False
+
+
+# [1차]: 2x2 서브플롯에 트랙 A(4개 모델)와 트랙 B(3개 RNN 모델)의 Train/Validation Loss 곡선을 그려 저장합니다.
+# [2차]: 연습(점선)과 모의고사(실선) 오차 곡선을 한눈에 비교해 편향·분산 상태를 진단하는 4분할 차트를 그립니다.
+def plot_train_validation_loss_curves(
+    track_a_results: List[Dict[str, Any]],
+    track_b_results: List[Dict[str, Any]],
+    save_path: Path,
+) -> Path:
+    """필수 시각화 ①: 트랙 A 및 트랙 B의 Train/Validation Loss 곡선 비교 차트를 저장합니다."""
+    configure_korean_font()
+    fig, axes = plt.subplots(2, 2, figsize=(15, 10), dpi=150)
+    fig.suptitle(
+        "Train vs Validation Loss Curves (Bias / Variance Diagnosis)",
+        fontsize=15,
+        fontweight="bold",
+        y=0.98,
+    )
+
+    # [1차]: 좌상단 — 트랙 A의 Scratch CNN과 ResNet18 Linear Probing의 에폭별 Loss 추이를 그립니다.
+    # [2차]: 백지 신입생(빨강)과 사전학습 베테랑(파랑)의 공부 효율 차이를 첫 번째 칸에 보여줍니다.
+    ax_a1 = axes[0, 0]
+    for res, color in zip(track_a_results[:2], ["#d9534f", "#0275d8"]):
+        ep = range(1, len(res["history"]["train_loss"]) + 1)
+        ax_a1.plot(ep, res["history"]["train_loss"], "--", color=color, alpha=0.8, label=f"{res['experiment_name']} (Train)")
+        ax_a1.plot(ep, res["history"]["validation_loss"], "-", color=color, linewidth=2.2, label=f"{res['experiment_name']} (Validation)")
+    ax_a1.set_title("트랙 A: Scratch CNN vs Linear Probing Loss")
+    ax_a1.set_xlabel("Epoch")
+    ax_a1.set_ylabel("Cross-Entropy Loss")
+    ax_a1.grid(True, alpha=0.3)
+    ax_a1.legend(fontsize=8)
+
+    # [1차]: 우상단 — 트랙 A의 Full Fine-tune 기본형과 개선형(증강+정규화)의 Loss 격차 변화를 그립니다.
+    # [2차]: 과적합이 심하던 기본 Fine-tuning(주황)이 증강·정규화 후(초록) 얼마나 안정되었는지 비교합니다.
+    ax_a2 = axes[0, 1]
+    for res, color in zip(track_a_results[2:], ["#f0ad4e", "#2ca02c"]):
+        ep = range(1, len(res["history"]["train_loss"]) + 1)
+        ax_a2.plot(ep, res["history"]["train_loss"], "--", color=color, alpha=0.8, label=f"{res['experiment_name']} (Train)")
+        ax_a2.plot(ep, res["history"]["validation_loss"], "-", color=color, linewidth=2.2, label=f"{res['experiment_name']} (Validation)")
+    ax_a2.set_title("트랙 A: Fine-tuning 기본 vs 개선(증강+정규화) Loss")
+    ax_a2.set_xlabel("Epoch")
+    ax_a2.set_ylabel("Cross-Entropy Loss")
+    ax_a2.grid(True, alpha=0.3)
+    ax_a2.legend(fontsize=8)
+
+    # [1차]: 좌하단 — 트랙 B의 Vanilla LSTM(정규화 가격 직접 예측) MSE Loss 곡선을 그립니다.
+    # [2차]: 주가를 직접 맞추려던 기본 LSTM의 학습 곡선을 세 번째 칸에 그립니다.
+    ax_b1 = axes[1, 0]
+    res_b0 = track_b_results[0]
+    ep0 = range(1, len(res_b0["history"]["train_loss"]) + 1)
+    ax_b1.plot(ep0, res_b0["history"]["train_loss"], "--", color="#d9534f", label=f"{res_b0['experiment_name']} (Train)")
+    ax_b1.plot(ep0, res_b0["history"]["validation_loss"], "-", color="#d9534f", linewidth=2.2, label=f"{res_b0['experiment_name']} (Validation)")
+    ax_b1.set_title("트랙 B: Vanilla LSTM (Direct Scaled Price) Loss")
+    ax_b1.set_xlabel("Epoch")
+    ax_b1.set_ylabel("MSE Loss (Scaled)")
+    ax_b1.grid(True, alpha=0.3)
+    ax_b1.legend(fontsize=8)
+
+    # [1차]: 우하단 — 트랙 B의 Improved LSTM 및 GRU(변화량 Delta 예측 + Early Stopping)의 Loss 곡선을 그립니다.
+    # [2차]: 일일 등락폭을 학습하며 조기 종료(Early Stopping)가 작동한 개선 모델들의 곡선을 그립니다.
+    ax_b2 = axes[1, 1]
+    for res, color in zip(track_b_results[1:], ["#0275d8", "#2ca02c"]):
+        ep = range(1, len(res["history"]["train_loss"]) + 1)
+        ax_b2.plot(ep, res["history"]["train_loss"], "--", color=color, alpha=0.8, label=f"{res['experiment_name']} (Train)")
+        ax_b2.plot(ep, res["history"]["validation_loss"], "-", color=color, linewidth=2.2, label=f"{res['experiment_name']} (Validation)")
+    ax_b2.set_title("트랙 B: Improved LSTM & GRU (Delta + Regularization) Loss")
+    ax_b2.set_xlabel("Epoch")
+    ax_b2.set_ylabel("MSE Loss (Delta USD^2)")
+    ax_b2.grid(True, alpha=0.3)
+    ax_b2.legend(fontsize=8)
+
+    plt.tight_layout(rect=[0, 0, 1, 0.95])
+    save_path.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(save_path, dpi=150)
+    plt.close(fig)
+    return save_path
+
+
+# [1차]: 상단에 전체 Test 구간 예측 vs 실제 곡선, 하단에 최근 60거래일 확대 곡선을 2단으로 저장합니다.
+# [2차]: 실제 주가(검정선)를 베이스라인과 딥러닝 모델들이 얼마나 바짝 따라붙는지 전체·확대 뷰로 그려줍니다.
+def plot_timeseries_pred_vs_actual(
+    dates: List[Any],
+    y_true: np.ndarray,
+    baseline_preds: Dict[str, np.ndarray],
+    dl_preds: Dict[str, np.ndarray],
+    save_path: Path,
+) -> Path:
+    """필수 시각화 ②: 시계열 Test 구간의 실제 주가 vs 베이스라인 vs RNN 예측 곡선을 저장합니다."""
+    configure_korean_font()
+    fig, axes = plt.subplots(2, 1, figsize=(14, 9), dpi=150)
+
+    ax1 = axes[0]
+    ax1.plot(dates, y_true, color="#111111", linewidth=2.2, label="Actual Close (Test)")
+    if "SMA (w=20)" in baseline_preds:
+        ax1.plot(dates, baseline_preds["SMA (w=20)"], "--", color="#9467bd", alpha=0.85, label="Baseline: SMA (w=20)")
+    if "EMA (a=0.1)" in baseline_preds:
+        ax1.plot(dates, baseline_preds["EMA (a=0.1)"], ":", color="#8c564b", alpha=0.85, label="Baseline: EMA (a=0.1)")
+    for name, pred in dl_preds.items():
+        if "Vanilla" in name:
+            ax1.plot(dates, pred, "-", color="#d9534f", alpha=0.85, linewidth=1.6, label=name)
+        elif "GRU" in name:
+            ax1.plot(dates, pred, "-", color="#2ca02c", alpha=0.9, linewidth=1.8, label=name)
+    ax1.set_title("트랙 B (AAPL Test 구간): 실제 주가 vs 베이스라인 vs 딥러닝(LSTM/GRU) 예측")
+    ax1.set_ylabel("Close Price (USD)")
+    ax1.grid(True, alpha=0.3)
+    ax1.legend(loc="upper left", fontsize=9)
+
+    ax2 = axes[1]
+    zoom = min(60, len(dates))
+    z_dates = dates[-zoom:]
+    ax2.plot(z_dates, y_true[-zoom:], color="#111111", linewidth=2.4, label="Actual Close")
+    if "Naive Forecast" in baseline_preds:
+        ax2.plot(z_dates, baseline_preds["Naive Forecast"][-zoom:], "--", color="#ff7f0e", alpha=0.85, label="Naive Forecast y(t-1)")
+    for name, pred in dl_preds.items():
+        if "Improved GRU" in name:
+            ax2.plot(z_dates, pred[-zoom:], "-", color="#2ca02c", linewidth=2.0, label=name)
+        elif "Improved LSTM" in name:
+            ax2.plot(z_dates, pred[-zoom:], "-.", color="#0275d8", linewidth=1.8, label=name)
+    ax2.set_title(f"최근 {zoom} 거래일 상세 확대 (실제값 추종력 비교)")
+    ax2.set_xlabel("Date")
+    ax2.set_ylabel("Close Price (USD)")
+    ax2.grid(True, alpha=0.3)
+    ax2.legend(loc="upper left", fontsize=9)
+    fig.autofmt_xdate(rotation=25)
+
+    plt.tight_layout()
+    save_path.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(save_path, dpi=150)
+    plt.close(fig)
+    return save_path
+
+
+# [1차]: 좌측에 트랙 A 정확도 세로 막대, 우측에 트랙 B RMSE 가로 막대 비교 차트를 나란히 저장합니다.
+# [2차]: 두 트랙에서 베이스라인 대비 딥러닝 개선 모델이 얼마나 압도적인지 막대 길이로 직관 비교합니다.
+def plot_baseline_comparison_bars(
+    track_a_results: List[Dict[str, Any]],
+    baseline_metrics: Dict[str, Dict[str, float]],
+    dl_metrics: Dict[str, Dict[str, float]],
+    save_path: Path,
+) -> Path:
+    """필수 시각화 ③: 트랙 A(Test 정확도) 및 트랙 B(Test RMSE/MAE) 베이스라인 비교 막대그래프를 저장합니다."""
+    configure_korean_font()
+    fig, axes = plt.subplots(1, 2, figsize=(16, 6.5), dpi=150)
+
+    ax1 = axes[0]
+    a_names = [r["experiment_name"] for r in track_a_results]
+    a_accs = [r["test_acc"] * 100.0 for r in track_a_results]
+    a_colors = ["#d9534f", "#0275d8", "#f0ad4e", "#2ca02c"][: len(a_names)]
+    bars1 = ax1.bar(range(len(a_names)), a_accs, color=a_colors, edgecolor="#333333", width=0.58)
+    ax1.set_xticks(range(len(a_names)))
+    ax1.set_xticklabels(a_names, rotation=15, ha="right", fontsize=9)
+    ax1.set_ylim(0, 108)
+    ax1.set_ylabel("Test Accuracy (%)")
+    ax1.set_title("트랙 A: 직접 학습(Scratch) vs 전이 학습 전략별 Test 정확도")
+    ax1.grid(axis="y", alpha=0.3)
+    for bar, val in zip(bars1, a_accs):
+        ax1.text(bar.get_x() + bar.get_width() / 2, val + 1.5, f"{val:.1f}%", ha="center", va="bottom", fontweight="bold", fontsize=9)
+
+    ax2 = axes[1]
+    all_b = {}
+    all_b.update(baseline_metrics)
+    all_b.update(dl_metrics)
+    b_names = list(all_b.keys())
+    b_rmses = [all_b[n]["rmse"] for n in b_names]
+    b_colors = [
+        "#2ca02c" if ("Improved" in n) else ("#d9534f" if "Vanilla" in n else "#6c757d")
+        for n in b_names
+    ]
+    bars2 = ax2.barh(range(len(b_names)), b_rmses, color=b_colors, edgecolor="#333333")
+    ax2.set_yticks(range(len(b_names)))
+    ax2.set_yticklabels(b_names, fontsize=8.5)
+    ax2.invert_yaxis()
+    ax2.set_xlabel("Test RMSE (USD, 낮을수록 우수)")
+    ax2.set_title("트랙 B: 4대 베이스라인 vs RNN(LSTM/GRU) Test RMSE 비교")
+    ax2.grid(axis="x", alpha=0.3)
+    max_rmse = max(b_rmses) if b_rmses else 1.0
+    ax2.set_xlim(0, max_rmse * 1.18)
+    for bar, val in zip(bars2, b_rmses):
+        ax2.text(val + max_rmse * 0.015, bar.get_y() + bar.get_height() / 2, f"${val:.2f}", va="center", fontsize=8.5, fontweight="bold")
+
+    plt.tight_layout()
+    save_path.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(save_path, dpi=150)
+    plt.close(fig)
+    return save_path
+
+
+# [1차]: 오분류된 실제 이미지 최대 36장을 6열 격자판으로 배치하고 번호/정답/예측/신뢰도를 표기해 저장합니다.
+# [2차]: 사람이 직접 눈으로 보고 오답 원인을 태깅할 수 있도록 틀린 사진 36장을 한 장의 '오답 앨범'으로 엮습니다.
+def plot_misclassified_gallery(
+    misclassified_samples: List[Dict[str, Any]],
+    save_path: Path,
+    max_items: int = 36,
+    cols: int = 6,
+) -> Path:
+    """필수 시각화 ④: 오분류된 실제 이미지 30건 이상을 격자 갤러리로 저장합니다."""
+    configure_korean_font()
+    items = misclassified_samples[:max_items]
+    n_items = len(items)
+    rows = max(1, int(np.ceil(n_items / cols)))
+
+    fig, axes = plt.subplots(rows, cols, figsize=(cols * 2.8, rows * 3.1), dpi=130)
+    axes_flat = np.array(axes).reshape(-1)
+    fig.suptitle(
+        f"트랙 A 오분류 이미지 갤러리 (총 {n_items}건 — 번호별 오차 분석표 대조용)",
+        fontsize=15,
+        fontweight="bold",
+        y=0.995,
+    )
+
+    for idx, ax in enumerate(axes_flat):
+        if idx < n_items:
+            rec = items[idx]
+            with Image.open(rec["image_path"]) as img:
+                ax.imshow(img.convert("RGB").resize((160, 160)))
+            title = (
+                f"#{idx + 1} T:{rec['true_name']}\n"
+                f"P:{rec['pred_name']} ({rec['confidence']*100:.0f}%)"
+            )
+            ax.set_title(title, fontsize=8, color="#b30000", pad=3)
+            ax.set_xticks([])
+            ax.set_yticks([])
+        else:
+            ax.axis("off")
+
+    plt.tight_layout(rect=[0, 0, 1, 0.97])
+    save_path.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(save_path, dpi=130)
+    plt.close(fig)
+    return save_path
+
+
+################################################################################
+# FILE: src/run_pipeline.py
+################################################################################
+
+"""트랙 A(Few-shot 전이 학습) & 트랙 B(시계열 예측) 통합 실험 실행 파이프라인."""
+
+# [1차]: 결과 직렬화(json), 경로(Path), 표준출력 인코딩 설정(sys), 타입 힌트를 임포트합니다.
+# [2차]: 최종 성적표를 JSON 파일로 저장하고 한글 로그를 깔끔하게 출력하기 위한 기본 도구를 불러옵니다.
+import json
+from pathlib import Path
+import sys
+from typing import Any, Dict, List
+
+import numpy as np
+import torch
+from torch.utils.data import DataLoader
+
+from src.config import OUTPUT_DIR, TrackAConfig, TrackBConfig, ensure_directories, set_global_seed
+from src.data_loader import (
+    FlowerSubsetDataset,
+    add_causal_timeseries_features,
+    create_sliding_windows,
+    fetch_or_load_stock_data,
+    fit_transform_leak_free,
+    get_vision_transforms,
+    prepare_flowers_fewshot_splits,
+    split_timeseries_chronological,
+)
+from src.diagnosis import compute_accuracy_gain_pct
+from src.track_a_vision import (
+    ScratchCNN,
+    build_optimizer_for_mode,
+    build_resnet18_transfer,
+    train_vision_experiment,
+)
+from src.track_b_timeseries import (
+    build_baseline_comparison_summary,
+    run_all_baselines,
+    train_rnn_experiment,
+)
+from src.visualizer import (
+    plot_baseline_comparison_bars,
+    plot_misclassified_gallery,
+    plot_timeseries_pred_vs_actual,
+    plot_train_validation_loss_curves,
+)
+
+
+# [1차]: 트랙 A의 데이터 분할 -> 4개 모델 순차 학습 -> 개선율 및 오분류 교정 건수 집계를 수행합니다.
+# [2차]: 꽃 분류 4단계(직접 학습 -> 동결 전이 -> 기본 미세조정 -> 개선 미세조정) 전체 대회를 지휘하는 감독 함수입니다.
+def run_track_a(config: TrackAConfig, device: torch.device) -> Dict[str, Any]:
+    """트랙 A 전체 4단계 실험(Scratch -> Linear Probing -> Fine-tune Basic -> Improved)을 실행합니다."""
+    splits, class_names = prepare_flowers_fewshot_splits(config)
+    tfms = get_vision_transforms(config.image_size)
+    num_classes = len(class_names)
+
+    # [1차]: 기본 학습, 증강 학습, Validation, Test용 DataLoader 4종을 구성합니다.
+    # [2차]: 연습용(원본/증강), 모의고사용, 수능용 사진 배달부 4명을 각각 배치합니다.
+    train_basic_loader = DataLoader(
+        FlowerSubsetDataset(splits["train"], tfms["train_basic"]),
+        batch_size=config.batch_size,
+        shuffle=True,
+    )
+    train_aug_loader = DataLoader(
+        FlowerSubsetDataset(splits["train"], tfms["train_augmented"]),
+        batch_size=config.batch_size,
+        shuffle=True,
+    )
+    val_loader = DataLoader(
+        FlowerSubsetDataset(splits["validation"], tfms["eval"]),
+        batch_size=config.batch_size,
+        shuffle=False,
+    )
+    test_loader = DataLoader(
+        FlowerSubsetDataset(splits["test"], tfms["eval"]),
+        batch_size=config.batch_size,
+        shuffle=False,
+    )
+
+    # [1차]: 4가지 비교 실험의 (이름, 모드, 모델, 학습 로더, 에폭 수) 명세를 리스트로 정의합니다.
+    # [2차]: 대회에 출전할 4명의 선수 명단과 각자 사용할 교과서·훈련 기간을 적어둡니다.
+    experiments = [
+        (
+            "1. Scratch CNN (Baseline)",
+            "scratch",
+            ScratchCNN(num_classes),
+            train_basic_loader,
+            config.epochs_scratch,
+        ),
+        (
+            "2. ResNet18 Linear Probing",
+            "linear_probing",
+            build_resnet18_transfer(num_classes, mode="linear_probing", pretrained=True),
+            train_basic_loader,
+            config.epochs_linear,
+        ),
+        (
+            "3. ResNet18 Full Fine-tune (Basic)",
+            "finetune_basic",
+            build_resnet18_transfer(num_classes, mode="finetune_basic", pretrained=True),
+            train_basic_loader,
+            config.epochs_finetune_basic,
+        ),
+        (
+            "4. ResNet18 Improved Fine-tune",
+            "finetune_improved",
+            build_resnet18_transfer(
+                num_classes,
+                mode="finetune_improved",
+                dropout=config.dropout_improved,
+                pretrained=True,
+            ),
+            train_aug_loader,
+            config.epochs_finetune_improved,
+        ),
+    ]
+
+    results: List[Dict[str, Any]] = []
+    for name, mode, model, tr_loader, epochs in experiments:
+        # [1차]: 각 실험 시작 전 시드를 동일하게 초기화해 공정한 비교 조건을 보장합니다.
+        # [2차]: 선수마다 공정하게 같은 출발선에서 뛰도록 주사위를 매번 리셋합니다.
+        set_global_seed(config.seed)
+        print(f"[Track A] 실행 중: {name} (epochs={epochs})...", flush=True)
+        optimizer = build_optimizer_for_mode(model, mode, config)
+        res = train_vision_experiment(
+            model=model,
+            train_loader=tr_loader,
+            val_loader=val_loader,
+            test_loader=test_loader,
+            class_names=class_names,
+            epochs=epochs,
+            optimizer=optimizer,
+            device=device,
+            experiment_name=name,
+        )
+        print(
+            f"  -> Test Acc: {res['test_acc']*100:.2f}% | Test Loss: {res['test_loss']:.4f} "
+            f"| Misclassified: {res['misclassified_count']} | {res['diagnosis']['diagnosis']}",
+            flush=True,
+        )
+        results.append(res)
+
+    scratch_acc = results[0]["test_acc"]
+    best_acc = results[-1]["test_acc"]
+    gain_pct = compute_accuracy_gain_pct(scratch_acc, best_acc)
+
+    # [1차]: 최소 30건 이상 오분류가 확보된 Linear Probing 결과를 오차 분석 대상으로 선정합니다.
+    # [2차]: 오답 노트를 30건 이상 충분히 분석할 수 있는 개선 전 모델(Linear Probing)을 검수 대상으로 고릅니다.
+    error_source = results[1] if results[1]["misclassified_count"] >= 30 else results[0]
+    if results[2]["misclassified_count"] >= 30 and results[1]["misclassified_count"] < 30:
+        error_source = results[2]
+
+    # [1차]: 기존 오분류 이미지 중 최종 개선 모델이 정답으로 교정한 건수를 집합 차집합으로 계산합니다.
+    # [2차]: 예전에 틀렸던 오답들 중, 증강·정규화 개선 모델이 몇 개나 맞히도록 고쳐냈는지 세어봅니다.
+    improved_wrong_paths = {s["image_path"] for s in results[-1]["misclassified_samples"]}
+    fixed_count = sum(
+        1 for s in error_source["misclassified_samples"] if s["image_path"] not in improved_wrong_paths
+    )
+
+    return {
+        "class_names": class_names,
+        "split_sizes": {k: len(v) for k, v in splits.items()},
+        "train_per_class": config.train_per_class,
+        "results": results,
+        "scratch_vs_improved_gain_pct": gain_pct,
+        "error_analysis_source_model": error_source["experiment_name"],
+        "error_analysis_samples": error_source["misclassified_samples"],
+        "fixed_by_improved_model_count": fixed_count,
+    }
+
+
+# [1차]: 트랙 B의 데이터 수집 -> 인과 피쳐 생성 -> 7:1:2 분할 -> 베이스라인 선행 평가 -> RNN 3종 학습을 실행합니다.
+# [2차]: 주가 예측 대회 전체를 누수 없이 진행하고 통계 모델 vs LSTM/GRU 성적을 공정하게 비교하는 감독 함수입니다.
+def run_track_b(config: TrackBConfig, device: torch.device) -> Dict[str, Any]:
+    """트랙 B 전체 실험(누수 방지 분할 -> 4대 베이스라인 -> Vanilla LSTM -> Improved LSTM/GRU)을 실행합니다."""
+    raw_df = fetch_or_load_stock_data(config)
+    feat_df = add_causal_timeseries_features(raw_df)
+    train_df, val_df, test_df = split_timeseries_chronological(feat_df, config.split_ratios)
+
+    feature_cols = ["Close", "Return_1d", "MA_5", "MA_20", "Volatility_10", "Volume_Log"]
+    train_scaled, val_scaled, test_scaled, scaler = fit_transform_leak_free(
+        train_df, val_df, test_df, feature_cols
+    )
+
+    train_close = train_df["Close"].to_numpy(dtype=np.float64)
+    val_close = val_df["Close"].to_numpy(dtype=np.float64)
+    test_close = test_df["Close"].to_numpy(dtype=np.float64)
+
+    # [1차]: 과제 제약사항에 따라 딥러닝 학습 전에 4대 베이스라인 성능을 먼저 측정합니다.
+    # [2차]: 딥러닝보다 먼저 통계 베이스라인 4종(8개 설정)의 점수를 기록해 기준선을 세웁니다.
+    print("[Track B] 1단계: 4대 베이스라인 선행 평가...", flush=True)
+    baseline_metrics, baseline_preds = run_all_baselines(train_close, test_close, config)
+    for b_name, b_m in baseline_metrics.items():
+        print(f"  -> {b_name:28s} | MAE=${b_m['mae']:.2f} | RMSE=${b_m['rmse']:.2f} | MAPE={b_m['mape']:.2f}%", flush=True)
+
+    # [1차]: Direct 모드(정규화 가격 직접 예측)와 Delta 모드(일일 가격 변화량 예측)용 슬라이딩 윈도우를 생성합니다.
+    # [2차]: '절대 가격 맞추기' 문제지와 '등락폭 맞추기' 문제지 두 세트를 미래 누수 없이 각각 만들어 둡니다.
+    x_tr_d, y_tr_d, _ = create_sliding_windows(train_scaled, train_close, config.window_size, "direct")
+    x_va_d, y_va_d, _ = create_sliding_windows(val_scaled, val_close, config.window_size, "direct")
+    x_te_d, _, prev_te_d = create_sliding_windows(test_scaled, test_close, config.window_size, "direct")
+
+    x_tr_r, y_tr_r, _ = create_sliding_windows(train_scaled, train_close, config.window_size, "delta")
+    x_va_r, y_va_r, _ = create_sliding_windows(val_scaled, val_close, config.window_size, "delta")
+    x_te_r, _, prev_te_r = create_sliding_windows(test_scaled, test_close, config.window_size, "delta")
+
+    y_test_raw = test_close[config.window_size :]
+    test_dates = test_df["Date"].iloc[config.window_size :].tolist()
+
+    rnn_specs = [
+        ("Vanilla LSTM (Direct Price)", "LSTM", "direct", x_tr_d, y_tr_d, x_va_d, y_va_d, x_te_d, prev_te_d, 0.0, 0.0, 0),
+        ("Improved LSTM (Delta + Reg)", "LSTM", "delta", x_tr_r, y_tr_r, x_va_r, y_va_r, x_te_r, prev_te_r, config.dropout_improved, config.weight_decay_improved, config.early_stopping_patience),
+        ("Improved GRU (Delta + Reg)", "GRU", "delta", x_tr_r, y_tr_r, x_va_r, y_va_r, x_te_r, prev_te_r, config.dropout_improved, config.weight_decay_improved, config.early_stopping_patience),
+    ]
+
+    dl_results: List[Dict[str, Any]] = []
+    dl_metrics: Dict[str, Dict[str, float]] = {}
+    dl_preds: Dict[str, np.ndarray] = {}
+
+    for name, rtype, tmode, xtr, ytr, xva, yva, xte, prev_te, drop, wd, pat in rnn_specs:
+        set_global_seed(config.seed)
+        print(f"[Track B] 2단계: {name} 학습 중...", flush=True)
+        res = train_rnn_experiment(
+            x_train=xtr,
+            y_train=ytr,
+            x_val=xva,
+            y_val=yva,
+            x_test=xte,
+            y_test_raw_close=y_test_raw,
+            prev_test_close=prev_te,
+            scaler=scaler,
+            rnn_type=rtype,
+            target_mode=tmode,
+            hidden_size=config.hidden_size,
+            num_layers=config.num_layers,
+            dropout=drop,
+            weight_decay=wd,
+            epochs=config.epochs_rnn,
+            batch_size=config.batch_size,
+            learning_rate=config.learning_rate,
+            early_stopping_patience=pat,
+            device=device,
+            experiment_name=name,
+        )
+        tm = res["test_metrics"]
+        print(
+            f"  -> {name:28s} | MAE=${tm['mae']:.2f} | RMSE=${tm['rmse']:.2f} "
+            f"| MAPE={tm['mape']:.2f}% | {res['diagnosis']['diagnosis']}",
+            flush=True,
+        )
+        dl_results.append(res)
+        dl_metrics[name] = tm
+        dl_preds[name] = res["predictions"]
+
+    comparison_rows = build_baseline_comparison_summary(baseline_metrics, dl_metrics)
+
+    return {
+        "ticker": config.ticker,
+        "date_range": {
+            "start": str(feat_df["Date"].iloc[0].date()),
+            "end": str(feat_df["Date"].iloc[-1].date()),
+            "total_days": len(feat_df),
+        },
+        "split_info": {
+            "train_days": len(train_df),
+            "validation_days": len(val_df),
+            "test_days": len(test_df),
+            "test_evaluated_days": len(y_test_raw),
+            "train_period": f"{train_df['Date'].iloc[0].date()} ~ {train_df['Date'].iloc[-1].date()}",
+            "validation_period": f"{val_df['Date'].iloc[0].date()} ~ {val_df['Date'].iloc[-1].date()}",
+            "test_period": f"{test_df['Date'].iloc[0].date()} ~ {test_df['Date'].iloc[-1].date()}",
+        },
+        "baseline_metrics": baseline_metrics,
+        "dl_metrics": dl_metrics,
+        "dl_results": dl_results,
+        "comparison_rows": comparison_rows,
+        "test_dates": test_dates,
+        "y_test_raw": y_test_raw,
+        "baseline_preds": baseline_preds,
+        "dl_preds": dl_preds,
+    }
+
+
+# [1차]: 전체 파이프라인의 CLI 진입점으로 트랙 A/B 실행, 필수 시각화 4종 생성, 결과 JSON 저장을 총괄합니다.
+# [2차]: 버튼 하나만 누르면 데이터 준비부터 학습·차트 저장·성적표 기록까지 한 번에 끝내는 메인 스위치입니다.
+def main() -> None:
+    """트랙 A 및 트랙 B 실험을 실행하고 필수 시각화 4종과 결과 JSON을 저장합니다."""
+    # [1차]: Windows 터미널에서 한글 로그 출력 시 cp949 인코딩 오류를 방지하기 위해 UTF-8로 재설정합니다.
+    # [2차]: 윈도우 콘솔에서도 한글이 외계어로 깨지지 않도록 출력 통로를 UTF-8로 맞춥니다.
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8")
+
+    ensure_directories()
+    set_global_seed(42)
+    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    print(f"실행 디바이스: {device}", flush=True)
+
+    cfg_a = TrackAConfig()
+    cfg_b = TrackBConfig()
+
+    track_a = run_track_a(cfg_a, device)
+    track_b = run_track_b(cfg_b, device)
+
+    # [1차]: 과제 필수 시각화 4종(Loss 곡선, 예측 vs 실제, 베이스라인 막대그래프, 오분류 갤러리)을 저장합니다.
+    # [2차]: 리포트에 들어갈 4장의 핵심 결과 차트 이미지를 outputs/ 전시실에 걸어둡니다.
+    plot_train_validation_loss_curves(
+        track_a["results"],
+        track_b["dl_results"],
+        OUTPUT_DIR / "train_val_loss_curves.png",
+    )
+    plot_timeseries_pred_vs_actual(
+        track_b["test_dates"],
+        track_b["y_test_raw"],
+        track_b["baseline_preds"],
+        track_b["dl_preds"],
+        OUTPUT_DIR / "ts_pred_vs_actual.png",
+    )
+    plot_baseline_comparison_bars(
+        track_a["results"],
+        track_b["baseline_metrics"],
+        track_b["dl_metrics"],
+        OUTPUT_DIR / "baseline_comparison_bar.png",
+    )
+    plot_misclassified_gallery(
+        track_a["error_analysis_samples"],
+        OUTPUT_DIR / "misclassified_gallery.png",
+        max_items=36,
+        cols=6,
+    )
+
+    # [1차]: NumPy 배열을 제외한 모든 정량 지표를 JSON 파일로 직렬화하여 리포트 및 검증 스크립트와 공유합니다.
+    # [2차]: 모든 실험 점수와 진단을 나중에 다시 확인하고 검증할 수 있게 깔끔한 JSON 성적표로 저장합니다.
+    summary: Dict[str, Any] = {
+        "device": str(device),
+        "track_a": {
+            "class_names": track_a["class_names"],
+            "split_sizes": track_a["split_sizes"],
+            "train_per_class": track_a["train_per_class"],
+            "scratch_vs_improved_gain_pct": track_a["scratch_vs_improved_gain_pct"],
+            "error_analysis_source_model": track_a["error_analysis_source_model"],
+            "fixed_by_improved_model_count": track_a["fixed_by_improved_model_count"],
+            "experiments": [
+                {k: v for k, v in r.items() if k != "misclassified_samples"}
+                for r in track_a["results"]
+            ],
+            "error_analysis_samples_top36": track_a["error_analysis_samples"][:36],
+        },
+        "track_b": {
+            "ticker": track_b["ticker"],
+            "date_range": track_b["date_range"],
+            "split_info": track_b["split_info"],
+            "baseline_metrics": track_b["baseline_metrics"],
+            "dl_metrics": track_b["dl_metrics"],
+            "dl_experiments": [
+                {k: v for k, v in r.items() if k != "predictions"}
+                for r in track_b["dl_results"]
+            ],
+            "comparison_rows": track_b["comparison_rows"],
+        },
+    }
+
+    summary_path = OUTPUT_DIR / "experiment_results.json"
+    summary_path.write_text(json.dumps(summary, ensure_ascii=False, indent=2), encoding="utf-8")
+    print(f"\n전체 파이프라인 완료! 결과 저장: {summary_path}", flush=True)
+
+
+if __name__ == "__main__":
+    main()
