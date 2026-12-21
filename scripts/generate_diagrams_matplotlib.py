@@ -296,6 +296,171 @@ def create_06_delta_vs_direct_forecasting() -> Path:
     return out
 
 
+def create_07_tanh_and_vanishing_gradient() -> Path:
+    """다이어그램 7: tanh(x) S자 곡선과 미분값(기울기 소실) 직관 이해 그래프."""
+    fig, axes = plt.subplots(1, 2, figsize=(14, 5.2), dpi=160)
+    x = np.linspace(-5, 5, 400)
+    y = np.tanh(x)
+    dy = 1.0 - y ** 2
+
+    # 좌측: tanh(x)
+    ax0 = axes[0]
+    ax0.plot(x, y, color="#2980b9", lw=2.8, label="y = tanh(x)")
+    ax0.axhline(1.0, color="#c0392b", linestyle="--", lw=1.2, label="상한/하한 울타리 (+1, -1)")
+    ax0.axhline(-1.0, color="#c0392b", linestyle="--", lw=1.2)
+    ax0.axhline(0.0, color="#7f8c8d", lw=0.8)
+    ax0.axvline(0.0, color="#7f8c8d", lw=0.8)
+    ax0.axvspan(2.5, 5.0, color="#fadbd8", alpha=0.45, label="포화 구간 (평평해짐)")
+    ax0.axvspan(-5.0, -2.5, color="#fadbd8", alpha=0.45)
+
+    for px in (-3.0, 0.0, 3.0):
+        py = float(np.tanh(px))
+        ax0.scatter([px], [py], color="#e67e22", s=55, zorder=5)
+        offset_y = -0.18 if px > 0 else (0.14 if px < 0 else 0.12)
+        ax0.annotate(f"({px:+.0f}, {py:+.3f})", (px, py), xytext=(px - 0.8, py + offset_y), fontsize=8.8, fontweight="bold", color="#1b2631")
+
+    ax0.set_title("① tanh(x) 그래프: 모든 숫자를 -1 ~ +1 사이로 압축", fontweight="bold", fontsize=11.5)
+    ax0.set_xlabel("입력값 x (가중합 결과)")
+    ax0.set_ylabel("출력값 tanh(x)")
+    ax0.set_ylim(-1.35, 1.35)
+    ax0.grid(True, alpha=0.3)
+    ax0.legend(loc="upper left", fontsize=8.5)
+
+    # 우측: tanh'(x) 미분(기울기)
+    ax1 = axes[1]
+    ax1.plot(x, dy, color="#27ae60", lw=2.8, label="미분(기울기) = 1 - tanh²(x)")
+    ax1.fill_between(x, 0, dy, color="#d4efdf", alpha=0.45)
+    ax1.scatter([0.0, 1.0, 3.0], [1.0, float(1 - np.tanh(1.0) ** 2), float(1 - np.tanh(3.0) ** 2)], color="#c0392b", s=55, zorder=5)
+    ax1.annotate("최대 기울기 = 1.0\n(x=0일 때만)", (0.0, 1.0), xytext=(0.6, 0.92), fontsize=8.8, fontweight="bold", arrowprops=dict(arrowstyle="->", color="#c0392b"))
+    ax1.annotate("x=1 -> 기울기 0.42", (1.0, 0.42), xytext=(1.6, 0.50), fontsize=8.5, arrowprops=dict(arrowstyle="->", color="#34495e"))
+    ax1.annotate("x=3 -> 기울기 0.01\n(거의 0! 소실)", (3.0, 0.01), xytext=(2.2, 0.22), fontsize=8.5, fontweight="bold", color="#c0392b", arrowprops=dict(arrowstyle="->", color="#c0392b"))
+    ax1.text(-4.7, 0.72, "역전파 때 이 기울기(<1)를\n20일 동안 계속 곱하면:\n0.5^20 = 0.00000095\n-> 과거 기억 학습 불가!", fontsize=8.8, bbox=dict(fc="#fdebd0", ec="#e67e22"))
+
+    ax1.set_title("② tanh'(x) 기울기 그래프: 왜 기울기 소실이 생기는가?", fontweight="bold", fontsize=11.5)
+    ax1.set_xlabel("입력값 x")
+    ax1.set_ylabel("기울기 (미분값, 항상 0 ~ 1)")
+    ax1.set_ylim(-0.05, 1.15)
+    ax1.grid(True, alpha=0.3)
+    ax1.legend(loc="upper right", fontsize=8.5)
+
+    fig.suptitle("tanh 함수의 구조와 일반 RNN 기울기 소실 원리", fontsize=14, fontweight="bold")
+    plt.tight_layout(rect=[0, 0, 1, 0.93])
+    out = DIAGRAM_DIR / "07_tanh_and_vanishing_gradient.png"
+    fig.savefig(out, dpi=160)
+    plt.close(fig)
+    return out
+
+
+def create_08_lstm_step_by_step_flow() -> Path:
+    """다이어그램 8: LSTM 4단계 내부 연산 흐름도 (구체적 숫자 대입 버전)."""
+    fig, ax = plt.subplots(figsize=(15, 7.6), dpi=160)
+    ax.set_xlim(0, 1)
+    ax.set_ylim(0, 1)
+    ax.axis("off")
+
+    ax.text(0.5, 0.95, "LSTM 1스텝 내부 작동 흐름도 (실제 숫자 대입 예시)", ha="center", fontsize=15, fontweight="bold")
+    ax.text(0.5, 0.905, "가정: 어제 장기 메모장 C(t-1)=2.0  |  어제 보고서 h(t-1)=0.4  |  오늘 주가 입력 x(t)=0.8", ha="center", fontsize=10, color="#34495e")
+
+    # 상단 장기 메모장 고속도로
+    draw_box(ax, 0.03, 0.72, 0.14, 0.11, "어제 장기 메모장\nC(t-1) = 2.0", fc="#d6eaf8", ec="#1f618d", fontsize=9.2, bold=True)
+    draw_box(ax, 0.24, 0.73, 0.11, 0.09, "곱셈 (×)\n2.0 × 0.9\n= 1.80", fc="#fadbd8", ec="#c0392b", fontsize=8.8, bold=True)
+    draw_box(ax, 0.54, 0.73, 0.12, 0.09, "덧셈 (+)\n1.80 + 0.42\n= 2.22", fc="#d4efdf", ec="#1e8449", fontsize=8.8, bold=True)
+    draw_box(ax, 0.81, 0.72, 0.16, 0.11, "오늘 장기 메모장\nC(t) = 2.22\n(내일로 전달!)", fc="#d6eaf8", ec="#1f618d", fontsize=9.2, bold=True)
+
+    draw_arrow(ax, 0.17, 0.775, 0.24, 0.775, color="#1f618d")
+    draw_arrow(ax, 0.35, 0.775, 0.54, 0.775, color="#1f618d")
+    draw_arrow(ax, 0.66, 0.775, 0.81, 0.775, color="#1f618d")
+    ax.text(0.445, 0.80, "장기 기억 고속도로 (덧셈 경로)", ha="center", fontsize=8.5, fontweight="bold", color="#1f618d")
+
+    # 좌하단 입력 묶음 (버스선 y=0.26)
+    draw_box(ax, 0.03, 0.20, 0.14, 0.12, "입력 묶음\n[h(t-1), x(t)]\n= [0.4, 0.8]", fc="#fcf3cf", ec="#b7950b", fontsize=9.0, bold=True)
+
+    # 4개 게이트 / 연산 블록 (여백 확보)
+    draw_box(ax, 0.21, 0.40, 0.14, 0.13, "① 망각 게이트 (σ)\n지우개 비서\nf(t) = 0.9 (90% 유지)", fc="#fdedec", ec="#c0392b", fontsize=8.4, bold=True)
+    draw_box(ax, 0.38, 0.40, 0.13, 0.13, "②-a 입력 게이트\n필기 비서 (σ)\ni(t) = 0.7 (70% 반영)", fc="#eafaf1", ec="#27ae60", fontsize=8.3, bold=True)
+    draw_box(ax, 0.54, 0.40, 0.12, 0.13, "②-b 새 후보\n오늘 요약 (tanh)\nC_cand = 0.6", fc="#eafaf1", ec="#27ae60", fontsize=8.3, bold=True)
+    draw_box(ax, 0.46, 0.58, 0.14, 0.08, "새 기억량 (×)\n0.7 × 0.6 = 0.42", fc="#d4efdf", ec="#1e8449", fontsize=8.3, bold=True)
+
+    draw_box(ax, 0.69, 0.40, 0.12, 0.13, "④-a 출력 게이트\n발표 비서 (σ)\no(t) = 0.5", fc="#f5eef8", ec="#7d3c98", fontsize=8.3, bold=True)
+    draw_box(ax, 0.70, 0.58, 0.13, 0.08, "tanh(C(t))\ntanh(2.22) = 0.977", fc="#ebf5fb", ec="#2980b9", fontsize=8.2)
+    draw_box(ax, 0.85, 0.40, 0.12, 0.13, "④-b 오늘 보고서\nh(t) = 0.5×0.977\n= 0.488", fc="#e8daef", ec="#7d3c98", fontsize=8.3, bold=True)
+
+    # 최종 예측 박스 (하단 분리 배치)
+    draw_box(ax, 0.66, 0.06, 0.31, 0.12, "⑤ 최종 예측 (self.head Linear)\n20일째 h(20) -> 등락폭 Δy = +$0.35\n내일 주가 = $272.00 + $0.35 = $272.35", fc="#d5f5e3", ec="#196f3d", fontsize=8.5, bold=True)
+
+    # 입력 -> 각 게이트 화살표 (하단 공통 버스선 y=0.26)
+    ax.plot([0.19, 0.75], [0.26, 0.26], color="#b7950b", lw=2.0)
+    for gx in (0.28, 0.445, 0.60, 0.75):
+        draw_arrow(ax, gx, 0.26, gx, 0.38, color="#b7950b")
+
+    # 게이트 -> 연산 연결 화살표
+    draw_arrow(ax, 0.28, 0.55, 0.295, 0.71, color="#c0392b")
+    draw_arrow(ax, 0.445, 0.55, 0.50, 0.57, color="#27ae60")
+    draw_arrow(ax, 0.60, 0.55, 0.56, 0.57, color="#27ae60")
+    draw_arrow(ax, 0.53, 0.68, 0.59, 0.71, color="#1e8449")
+    draw_arrow(ax, 0.765, 0.775, 0.765, 0.68, color="#2980b9")
+    draw_arrow(ax, 0.84, 0.61, 0.90, 0.55, color="#2980b9")
+    draw_arrow(ax, 0.83, 0.465, 0.84, 0.465, color="#7d3c98")
+    draw_arrow(ax, 0.91, 0.38, 0.86, 0.20, color="#196f3d")
+
+    out = DIAGRAM_DIR / "08_lstm_step_by_step_flow.png"
+    fig.savefig(out, dpi=160, bbox_inches="tight")
+    plt.close(fig)
+    return out
+
+
+def create_09_gru_step_by_step_flow() -> Path:
+    """다이어그램 9: GRU 1스텝 내부 작동 흐름도 (실제 숫자 대입 버전)."""
+    fig, ax = plt.subplots(figsize=(15, 7.2), dpi=160)
+    ax.set_xlim(0, 1)
+    ax.set_ylim(0, 1)
+    ax.axis("off")
+
+    ax.text(0.5, 0.95, "GRU 1스텝 내부 작동 흐름도 (실제 숫자 대입 예시)", ha="center", fontsize=15, fontweight="bold")
+    ax.text(0.5, 0.905, "가정: 어제 통합 기억 h(t-1)=1.5  |  오늘 주가 입력 x(t)=0.6  (장기/단기 수첩을 하나로 통합!)", ha="center", fontsize=10, color="#34495e")
+
+    # 상단 통합 기억 고속도로
+    draw_box(ax, 0.03, 0.72, 0.15, 0.11, "어제 통합 기억\nh(t-1) = 1.5", fc="#d6eaf8", ec="#1f618d", fontsize=9.2, bold=True)
+    draw_box(ax, 0.30, 0.73, 0.14, 0.09, "과거 보존 (×)\n1.5 × 0.8 = 1.20", fc="#ebf5fb", ec="#2980b9", fontsize=8.8, bold=True)
+    draw_box(ax, 0.56, 0.73, 0.15, 0.09, "덧셈 결합 (+)\n1.20 + 0.10 = 1.30", fc="#d4efdf", ec="#1e8449", fontsize=8.8, bold=True)
+    draw_box(ax, 0.80, 0.72, 0.17, 0.11, "오늘 통합 기억\nh(t) = 1.30\n(내일 전달 & 예측!)", fc="#e8daef", ec="#7d3c98", fontsize=9.0, bold=True)
+
+    draw_arrow(ax, 0.18, 0.775, 0.30, 0.775, color="#1f618d")
+    draw_arrow(ax, 0.44, 0.775, 0.56, 0.775, color="#1f618d")
+    draw_arrow(ax, 0.71, 0.775, 0.80, 0.775, color="#1f618d")
+    ax.text(0.50, 0.865, "LSTM의 C(t)와 h(t)를 하나로 합친 통합 기억 고속도로 (덧셈 결합)", ha="center", fontsize=8.8, fontweight="bold", color="#1f618d")
+
+    # 좌하단 입력 묶음
+    draw_box(ax, 0.03, 0.22, 0.15, 0.12, "입력 묶음\n[h(t-1), x(t)]\n= [1.5, 0.6]", fc="#fcf3cf", ec="#b7950b", fontsize=9.0, bold=True)
+
+    # 중간 게이트 2개 + 새 후보 (화살표 교차 없도록 업데이트 -> 리셋 -> 새 후보 순 배치)
+    draw_box(ax, 0.22, 0.42, 0.16, 0.13, "② 업데이트 게이트 (σ)\n혼합 비율 비서\nz(t) = 0.8\n(과거 80% / 새 20%)", fc="#ebf5fb", ec="#2980b9", fontsize=8.4, bold=True)
+    draw_box(ax, 0.42, 0.42, 0.15, 0.13, "① 리셋 게이트 (σ)\n초기화 비서\nr(t) = 0.4\n(과거 40%만 참고)", fc="#fdedec", ec="#c0392b", fontsize=8.4, bold=True)
+    draw_box(ax, 0.61, 0.42, 0.16, 0.13, "③ 새 후보 기억 (tanh)\n오늘 요약본\n[0.4×1.5, 0.6] -> 0.5", fc="#eafaf1", ec="#27ae60", fontsize=8.4, bold=True)
+    draw_box(ax, 0.57, 0.59, 0.16, 0.08, "새 기억량 (×)\n(1-0.8) × 0.5 = 0.10", fc="#d4efdf", ec="#1e8449", fontsize=8.3, bold=True)
+
+    # 최종 예측 박스
+    draw_box(ax, 0.66, 0.07, 0.31, 0.12, "④ 최종 예측 (self.head Linear)\n20일째 h(20) -> 등락폭 Δy = +$0.42\n내일 주가 = $271.50 + $0.42 = $271.92", fc="#d5f5e3", ec="#196f3d", fontsize=8.5, bold=True)
+
+    # 입력 버스선
+    ax.plot([0.20, 0.69], [0.28, 0.28], color="#b7950b", lw=2.0)
+    for gx in (0.30, 0.495, 0.69):
+        draw_arrow(ax, gx, 0.28, gx, 0.40, color="#b7950b")
+
+    # 게이트 -> 연산 연결 (교차 0개!)
+    draw_arrow(ax, 0.30, 0.57, 0.36, 0.71, color="#2980b9")
+    draw_arrow(ax, 0.35, 0.57, 0.56, 0.62, color="#2980b9")
+    draw_arrow(ax, 0.59, 0.485, 0.60, 0.485, color="#c0392b")
+    draw_arrow(ax, 0.69, 0.57, 0.67, 0.58, color="#27ae60")
+    draw_arrow(ax, 0.65, 0.69, 0.64, 0.71, color="#1e8449")
+    draw_arrow(ax, 0.885, 0.70, 0.86, 0.21, color="#196f3d")
+
+    out = DIAGRAM_DIR / "09_gru_step_by_step_flow.png"
+    fig.savefig(out, dpi=160, bbox_inches="tight")
+    plt.close(fig)
+    return out
+
+
 def main() -> None:
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
@@ -309,6 +474,9 @@ def main() -> None:
         create_04_timeseries_leakage_prevention(),
         create_05_cnn_vs_rnn_intuition(),
         create_06_delta_vs_direct_forecasting(),
+        create_07_tanh_and_vanishing_gradient(),
+        create_08_lstm_step_by_step_flow(),
+        create_09_gru_step_by_step_flow(),
     ]
     for path in generated:
         print(f"다이어그램 생성 완료: {path.relative_to(PROJECT_ROOT)}")
