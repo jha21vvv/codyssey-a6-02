@@ -461,6 +461,210 @@ def create_09_gru_step_by_step_flow() -> Path:
     return out
 
 
+def create_10_cnn_conv_maxpool_example() -> Path:
+    """다이어그램 10: CNN 3x3 합성곱(경계선 검출) 및 2x2 MaxPool 실제 숫자 계산 도해."""
+    fig, axes = plt.subplots(1, 2, figsize=(15, 5.6), dpi=160)
+
+    # 좌측: 3x3 합성곱
+    ax0 = axes[0]
+    ax0.set_xlim(0, 1)
+    ax0.set_ylim(0, 1)
+    ax0.axis("off")
+    ax0.text(0.5, 0.94, "① 합성곱 (Convolution): 3x3 돋보기 곱하고 더하기", ha="center", fontsize=12, fontweight="bold", color="#1f618d")
+
+    img_patch = [[10, 10, 200], [10, 10, 200], [10, 10, 200]]
+    flt = [[-1, 0, +1], [-1, 0, +1], [-1, 0, +1]]
+
+    ax0.text(0.18, 0.80, "이미지 3x3 픽셀\n(배경 10 | 꽃잎 200)", ha="center", fontsize=9, fontweight="bold")
+    ax0.text(0.52, 0.80, "3x3 세로 경계 필터\n(학습되는 가중치)", ha="center", fontsize=9, fontweight="bold")
+    ax0.text(0.84, 0.80, "합성곱 출력값", ha="center", fontsize=9, fontweight="bold")
+
+    for r in range(3):
+        for c in range(3):
+            val = img_patch[r][c]
+            fc = "#d6eaf8" if val == 10 else "#fadbd8"
+            draw_box(ax0, 0.05 + c * 0.085, 0.60 - r * 0.13, 0.075, 0.10, str(val), fc=fc, ec="#2c3e50", fontsize=9.5, bold=True)
+            fval = flt[r][c]
+            ffc = "#fcf3cf" if fval != 0 else "#f4f6f7"
+            draw_box(ax0, 0.39 + c * 0.085, 0.60 - r * 0.13, 0.075, 0.10, f"{fval:+d}" if fval != 0 else "0", fc=ffc, ec="#b7950b", fontsize=9.5, bold=True)
+
+    ax0.text(0.34, 0.52, "×", ha="center", va="center", fontsize=18, fontweight="bold")
+    ax0.text(0.69, 0.52, "=", ha="center", va="center", fontsize=18, fontweight="bold")
+    draw_box(ax0, 0.75, 0.45, 0.19, 0.16, "+570\n(경계선 발견!)", fc="#d4efdf", ec="#1e8449", fontsize=11, bold=True)
+
+    draw_box(ax0, 0.05, 0.08, 0.90, 0.20, "계산식: (-1×10 + 0×10 + 1×200) × 3줄 = +570 (큰 양수 -> 경계선!)\n※ 만약 평평한 배경(전부 10)이면: (-10 + 0 + 10) × 3 = 0 (경계선 없음!)", fc="#ebf5fb", ec="#2980b9", fontsize=9)
+
+    # 우측: 2x2 MaxPool
+    ax1 = axes[1]
+    ax1.set_xlim(0, 1)
+    ax1.set_ylim(0, 1)
+    ax1.axis("off")
+    ax1.text(0.5, 0.94, "② MaxPool (최대 풀링): PCA가 아니라 최댓값 1개 뽑기!", ha="center", fontsize=12, fontweight="bold", color="#196f3d")
+
+    grid4 = [[1, 8, 2, 4], [3, 2, 9, 1], [5, 0, 1, 3], [2, 6, 4, 7]]
+    colors4 = [["#fadbd8", "#fadbd8", "#d6eaf8", "#d6eaf8"], ["#fadbd8", "#fadbd8", "#d6eaf8", "#d6eaf8"], ["#fcf3cf", "#fcf3cf", "#d4efdf", "#d4efdf"], ["#fcf3cf", "#fcf3cf", "#d4efdf", "#d4efdf"]]
+    ax1.text(0.24, 0.80, "4x4 특징맵 (예: 160x160)", ha="center", fontsize=9, fontweight="bold")
+    ax1.text(0.78, 0.80, "2x2 압축 결과 (80x80)", ha="center", fontsize=9, fontweight="bold")
+
+    for r in range(4):
+        for c in range(4):
+            draw_box(ax1, 0.06 + c * 0.09, 0.64 - r * 0.11, 0.075, 0.085, str(grid4[r][c]), fc=colors4[r][c], ec="#34495e", fontsize=9.5, bold=(grid4[r][c] in (8, 9, 6, 7)))
+
+    draw_arrow(ax1, 0.45, 0.51, 0.62, 0.51, color="#196f3d")
+    ax1.text(0.535, 0.56, "2x2별 최댓값", ha="center", fontsize=8.8, fontweight="bold", color="#196f3d")
+
+    pooled = [[8, 9], [6, 7]]
+    pcols = [["#fadbd8", "#d6eaf8"], ["#fcf3cf", "#d4efdf"]]
+    for r in range(2):
+        for c in range(2):
+            draw_box(ax1, 0.66 + c * 0.13, 0.54 - r * 0.16, 0.11, 0.12, str(pooled[r][c]), fc=pcols[r][c], ec="#1e8449", fontsize=12, bold=True)
+
+    draw_box(ax1, 0.05, 0.08, 0.90, 0.18, "핵심: 가로 2칸->1칸, 세로 2칸->1칸으로 줄어 크기 절반(160->80->40)!\n가장 강하게 반응한 핵심 특징(8, 9, 6, 7)만 남겨 위치 변화에도 강해집니다.", fc="#eafaf1", ec="#27ae60", fontsize=9)
+
+    plt.tight_layout()
+    out = DIAGRAM_DIR / "10_cnn_conv_maxpool_example.png"
+    fig.savefig(out, dpi=160, bbox_inches="tight")
+    plt.close(fig)
+    return out
+
+
+def create_11_error_to_4actions() -> Path:
+    """다이어그램 11: 오차 분석 36건 원인 -> 4가지 코드 처방 -> 38/49건 교정 흐름도."""
+    fig, ax = plt.subplots(figsize=(14.5, 6.2), dpi=160)
+    ax.set_xlim(0, 1)
+    ax.set_ylim(0, 1)
+    ax.axis("off")
+
+    ax.text(0.5, 0.94, "Improved Fine-tune 설계 근거: 오차 분석(36건) -> 4가지 맞춤 처방 -> 38/49건 교정", ha="center", fontsize=13.5, fontweight="bold")
+
+    rows = [
+        ("1위: 클래스 유사성 (44.4%, 16건)\n수련 vs 연꽃, 페튜니아 vs 히비스커스", "#fadbd8", "#c0392b", "처방 ①: layer3~4 동결 해제\n+ 차등 학습률 (백본 1e-4 / 헤드 1e-3)", "#d6eaf8", "#1f618d"),
+        ("2위: 배경/잡음 (25.0%, 9건)\n주황 배경 동화, 뒤쪽 타 꽃 혼입", "#fdebd0", "#d35400", "처방 ②: 기하학적 증강 3종\nRandomResizedCrop + Flip + Rotation(20°)", "#d6eaf8", "#1f618d"),
+        ("3위: 데이터 품질 (16.7%, 6건)\n어두운 저조도, 직사광선 과노출", "#fcf3cf", "#b7950b", "처방 ③: 조명/색상 증강\nColorJitter (밝기·대비·채도 변형)", "#d6eaf8", "#1f618d"),
+        ("4위: 모델 한계/과신 (13.9%, 5건)\n붉은 수련을 94.2% 확신으로 장미 오답", "#ebdef0", "#7d3c98", "처방 ④: 정규화 2인방\nDropout(0.4) + AdamW(weight_decay=1e-3)", "#d6eaf8", "#1f618d"),
+    ]
+
+    ys = [0.70, 0.50, 0.30, 0.10]
+    for (left_t, lfc, lec, mid_t, mfc, mec), y in zip(rows, ys):
+        draw_box(ax, 0.03, y, 0.30, 0.14, left_t, fc=lfc, ec=lec, fontsize=8.8, bold=True)
+        draw_box(ax, 0.39, y, 0.33, 0.14, mid_t, fc=mfc, ec=mec, fontsize=8.8, bold=True)
+        draw_arrow(ax, 0.33, y + 0.07, 0.39, y + 0.07, color="#34495e")
+        draw_arrow(ax, 0.72, y + 0.07, 0.78, 0.47, color="#1e8449")
+
+    draw_box(
+        ax, 0.78, 0.25, 0.19, 0.44,
+        "최종 개선 성과\n(Improved Fine-tune)\n\nTest 정확도\n89.79% -> 95.63%\n\nVal Loss\n0.4449 -> 0.1044\n\n기존 오분류 49건 중\n38건(77.6%) 교정!",
+        fc="#d4efdf", ec="#1e8449", fontsize=9.2, bold=True
+    )
+
+    out = DIAGRAM_DIR / "11_error_to_4actions.png"
+    fig.savefig(out, dpi=160, bbox_inches="tight")
+    plt.close(fig)
+    return out
+
+
+def create_12_stacked_2layer_rnn() -> Path:
+    """다이어그램 12: 왜 LSTM/GRU를 2층으로 쌓았는가 + h19/h20 시점 구분 도해."""
+    fig, ax = plt.subplots(figsize=(14.5, 6.2), dpi=160)
+    ax.set_xlim(0, 1)
+    ax.set_ylim(0, 1)
+    ax.axis("off")
+
+    ax.text(0.5, 0.94, "Stacked 2-Layer LSTM/GRU 구조: 1층(대리) -> Dropout -> 2층(팀장) -> 미래 1스텝 예측", ha="center", fontsize=13.5, fontweight="bold")
+
+    # 하단 입력 시퀀스
+    xs = [0.08, 0.25, 0.44, 0.62]
+    labels_x = ["1일차 실제\nx(1)", "2일차 실제\nx(2)", "19일차 실제\nx(19)", "20일차(어제)\nx(20)"]
+    for x, lbl in zip(xs, labels_x):
+        draw_box(ax, x, 0.08, 0.12, 0.12, lbl, fc="#fcf3cf", ec="#b7950b", fontsize=8.8, bold=True)
+    ax.text(0.395, 0.14, "...", fontsize=18, fontweight="bold", ha="center")
+
+    # 1층 LSTM/GRU
+    for i, x in enumerate(xs):
+        tag = f"1층 Cell\nh1({[1,2,19,20][i]})"
+        draw_box(ax, x, 0.32, 0.12, 0.13, tag, fc="#d6eaf8", ec="#2471a3", fontsize=8.8, bold=True)
+        draw_arrow(ax, x + 0.06, 0.20, x + 0.06, 0.32, color="#b7950b")
+    draw_arrow(ax, 0.20, 0.385, 0.25, 0.385, color="#2471a3")
+    ax.text(0.395, 0.385, "...", fontsize=18, fontweight="bold", ha="center", color="#2471a3")
+    draw_arrow(ax, 0.56, 0.385, 0.62, 0.385, color="#2471a3")
+    ax.text(0.02, 0.385, "1층\n(대리)", ha="center", va="center", fontsize=9.5, fontweight="bold", color="#1f618d")
+
+    # 층간 Dropout 띠
+    draw_box(ax, 0.08, 0.50, 0.66, 0.07, "층간 Dropout (p = 0.2) — 2층 이상일 때만 PyTorch 내부 Dropout 활성화!", fc="#fadbd8", ec="#c0392b", fontsize=8.8, bold=True)
+
+    # 2층 LSTM/GRU
+    for i, x in enumerate(xs):
+        tag = f"2층 Cell\nh2({[1,2,19,20][i]})"
+        fc = "#d4efdf" if i == 3 else "#eafaf1"
+        draw_box(ax, x, 0.64, 0.12, 0.14, tag, fc=fc, ec="#1e8449", fontsize=8.8, bold=True)
+        draw_arrow(ax, x + 0.06, 0.45, x + 0.06, 0.50, color="#555555")
+        draw_arrow(ax, x + 0.06, 0.57, x + 0.06, 0.64, color="#1e8449")
+    draw_arrow(ax, 0.20, 0.71, 0.25, 0.71, color="#1e8449")
+    ax.text(0.395, 0.71, "...", fontsize=18, fontweight="bold", ha="center", color="#1e8449")
+    draw_arrow(ax, 0.56, 0.71, 0.62, 0.71, color="#1e8449")
+    ax.text(0.02, 0.71, "2층\n(팀장)", ha="center", va="center", fontsize=9.5, fontweight="bold", color="#196f3d")
+
+    # 우측 최종 예측 박스 + h19/h20 안내
+    draw_box(ax, 0.79, 0.61, 0.19, 0.20, "Linear(64 -> 1)\n20일째 최종 h2(20)만 사용\n\n-> 21일차(미래)\n등락폭 Δy 예측!", fc="#e8daef", ec="#7d3c98", fontsize=9.0, bold=True)
+    draw_arrow(ax, 0.74, 0.71, 0.79, 0.71, color="#7d3c98")
+
+    draw_box(ax, 0.79, 0.16, 0.19, 0.36, "핵심 시점 정리\n\n• h19, h20은 미래가 아님!\n• 어제까지 실제 과거 20일\n  데이터를 새로 읽으며\n  실시간 만든 요약본\n• 미래 예측은 맨 끝\n  h2(20)에서 딱 1회!", fc="#f4f6f7", ec="#566573", fontsize=8.3)
+
+    out = DIAGRAM_DIR / "12_stacked_2layer_rnn.png"
+    fig.savefig(out, dpi=160, bbox_inches="tight")
+    plt.close(fig)
+    return out
+
+
+def create_13_minmax_scaler_ceiling() -> Path:
+    """다이어그램 13: 실제 AAPL Train-Only MinMaxScaler에서 발생한 Test 신고가 이탈 시각화."""
+    import pandas as pd
+
+    fig, axes = plt.subplots(1, 2, figsize=(14.5, 5.2), dpi=160)
+    csv_path = PROJECT_ROOT / "data" / "timeseries" / "aapl_daily.csv"
+    df = pd.read_csv(csv_path, parse_dates=["Date"]).sort_values("Date").reset_index(drop=True)
+    n = len(df)
+    tr_end = int(n * 0.7)
+    va_end = tr_end + int(n * 0.1)
+
+    tr_min, tr_max = df["Close"].iloc[:tr_end].min(), df["Close"].iloc[:tr_end].max()
+    scaled = (df["Close"] - tr_min) / (tr_max - tr_min)
+
+    # 좌측: 원 달러 주가
+    ax0 = axes[0]
+    ax0.plot(df["Date"].iloc[:tr_end], df["Close"].iloc[:tr_end], color="#2980b9", lw=1.6, label=f"Train (최고 ${tr_max:.2f})")
+    ax0.plot(df["Date"].iloc[tr_end:va_end], df["Close"].iloc[tr_end:va_end], color="#f39c12", lw=1.6, label="Validation")
+    ax0.plot(df["Date"].iloc[va_end:], df["Close"].iloc[va_end:], color="#c0392b", lw=1.8, label=f"Test (최고 ${df['Close'].iloc[va_end:].max():.2f})")
+    ax0.axhline(tr_max, color="#2980b9", linestyle="--", lw=1.2)
+    ax0.set_title("① 실제 AAPL 주가 (Train vs Validation vs Test)", fontweight="bold")
+    ax0.set_ylabel("Close Price (USD)")
+    ax0.grid(True, alpha=0.3)
+    ax0.legend(fontsize=8.5)
+
+    # 우측: Train-Only MinMaxScaler 변환 결과
+    ax1 = axes[1]
+    ax1.plot(df["Date"].iloc[:tr_end], scaled.iloc[:tr_end], color="#2980b9", lw=1.6, label="Train (0.0 ~ 1.0)")
+    ax1.plot(df["Date"].iloc[tr_end:va_end], scaled.iloc[tr_end:va_end], color="#f39c12", lw=1.6, label="Validation (1.0 초과 시작)")
+    ax1.plot(df["Date"].iloc[va_end:], scaled.iloc[va_end:], color="#c0392b", lw=1.8, label=f"Test (최대 {scaled.iloc[va_end:].max():.2f}!)")
+    ax1.axhline(1.0, color="#c0392b", linestyle="--", lw=1.6, label="Train 최댓값 천장 (1.0)")
+    ax1.axhspan(1.0, scaled.max() + 0.1, color="#fadbd8", alpha=0.35)
+    ax1.text(df["Date"].iloc[int(n * 0.08)], 1.28, "누수 방지(Train-Only Fit)의 필연적 결과!\nTest 신고가가 1.0 바깥(최대 1.63)으로 이탈\n-> Direct LSTM 천장 붕괴($12.29)\n-> Delta(변화량) 전환으로 완벽 해결($4.14)!", fontsize=8.5, fontweight="bold", bbox=dict(fc="#ffffff", ec="#c0392b"))
+    ax1.set_title("② Train-Only MinMaxScaler 변환값 (누수 0% 증명 & 문제 원인)", fontweight="bold")
+    ax1.set_ylabel("Scaled Close (Train min=0, max=1)")
+    ax1.grid(True, alpha=0.3)
+    ax1.legend(loc="lower right", fontsize=8.2)
+
+    for ax in axes:
+        ax.tick_params(axis="x", rotation=25)
+
+    fig.suptitle("MinMaxScaler를 Train에만 fit()했을 때 생기는 현상과 Delta 해결 원리", fontsize=13.5, fontweight="bold")
+    plt.tight_layout(rect=[0, 0, 1, 0.93])
+    out = DIAGRAM_DIR / "13_minmax_scaler_ceiling.png"
+    fig.savefig(out, dpi=160)
+    plt.close(fig)
+    return out
+
+
 def main() -> None:
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
@@ -477,6 +681,10 @@ def main() -> None:
         create_07_tanh_and_vanishing_gradient(),
         create_08_lstm_step_by_step_flow(),
         create_09_gru_step_by_step_flow(),
+        create_10_cnn_conv_maxpool_example(),
+        create_11_error_to_4actions(),
+        create_12_stacked_2layer_rnn(),
+        create_13_minmax_scaler_ceiling(),
     ]
     for path in generated:
         print(f"다이어그램 생성 완료: {path.relative_to(PROJECT_ROOT)}")

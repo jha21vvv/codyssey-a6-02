@@ -78,6 +78,9 @@
 | **과제 필수 리포트** | [`study/ERROR_ANALYSIS.md`](study/ERROR_ANALYSIS.md) | 오분류 **36건** 실제 육안 검수 오차 분석표 + 5대 태그 통계 + 개선 교정 증명 |
 | **과제 필수 리포트** | [`study/BASELINE_COMPARISON.md`](study/BASELINE_COMPARISON.md) | 트랙 A(4종) & 트랙 B(베이스라인 8종 vs RNN 3종) MAE/RMSE/MAPE 개선율 비교표 |
 | **주니어 완전정복** | [`study/3개월차_주니어_완전정복_가이드.md`](study/3개월차_주니어_완전정복_가이드.md) | **전문용어 선(先)정의 · 차트 선(先)해독 · 수치 예시 · Q&A 6선** 기반 이론 완전해설서 |
+| **웹 발표 PPT** | [`study/3개월차_주니어_완전정복_프레젠테이션.html`](study/3개월차_주니어_완전정복_프레젠테이션.html) | 브라우저에서 바로 열어 발표하는 14장 인터랙티브 슬라이드 (`←/→`, `M`, `F`, 이미지 확대) |
+| **평가 질의응답** | [`study/질의응답.md`](study/질의응답.md) | **평가 항목 1~4 전체 20문항** 질문 + 30초 핵심 대답 + 3개월 차 주니어 상세 해설 |
+| **보너스 이론** | [`study/보너스_이론.md`](study/보너스_이론.md) | **Hyperparameter Tuning(Grid/Random/Coarse-to-Fine)** & **Attention · Transformer** 주니어 완전해설 |
 | **핵심 코드 학습** | [`study/핵심_코드_스터디.md`](study/핵심_코드_스터디.md) | 실무·면접 핵심 코드 8선 + 모든 줄 `[1차-단어분해]` & `[2차-예시/비유]` 2단 주석 |
 | **요구사항 대조** | [`study/스터디.md`](study/스터디.md) | 원본 과제 전문 100% 수록 + 요구사항 1:1 매핑표 + 다이어그램 4종 주니어 해설 |
 | **엔지니어링 리포트** | [`study/REPORT.md`](study/REPORT.md) | SRP 아키텍처, Windows SSL(curl 77) 트러블슈팅, 엣지 케이스 6종, 단위 테스트 통계 |

@@ -3,18 +3,13 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>AI 모델 성능 진단 & 개선 완전정복 (3개월 차 주니어용 PPT)</title>
+  <title>AI 모델 성능 진단 & 개선 완전정복 (3개월 차 주니어용 15장 PPT)</title>
   <style>
     :root {
       --bg: #0f172a;
-      --surface: #1e293b;
       --card: #f8fafc;
       --text: #0f172a;
       --muted: #475569;
-      --primary: #2563eb;
-      --accent: #10b981;
-      --warn: #f59e0b;
-      --danger: #ef4444;
       --border: #e2e8f0;
     }
     * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -28,7 +23,6 @@
       overflow: hidden;
     }
 
-    /* 상단 네비게이션 바 */
     header {
       height: 52px;
       background: #0b1120;
@@ -39,17 +33,8 @@
       justify-content: space-between;
       flex-shrink: 0;
     }
-    .brand {
-      font-size: 14px;
-      font-weight: 700;
-      color: #93c5fd;
-      letter-spacing: -0.2px;
-    }
-    .controls {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-    }
+    .brand { font-size: 14px; font-weight: 700; color: #93c5fd; }
+    .controls { display: flex; align-items: center; gap: 10px; }
     .controls button {
       background: #1e293b;
       color: #e2e8f0;
@@ -58,71 +43,45 @@
       padding: 6px 12px;
       font-size: 13px;
       cursor: pointer;
-      transition: background 0.15s, border-color 0.15s;
     }
-    .controls button:hover {
-      background: #334155;
-      border-color: #60a5fa;
-    }
-    .page-indicator {
-      font-size: 13px;
-      font-weight: 700;
-      color: #cbd5e1;
-      min-width: 68px;
-      text-align: center;
-    }
+    .controls button:hover { background: #334155; border-color: #60a5fa; }
+    .page-indicator { font-size: 13px; font-weight: 700; color: #cbd5e1; min-width: 68px; text-align: center; }
 
-    /* 진행 바 */
-    .progress-track {
-      height: 4px;
-      background: #1e293b;
-      width: 100%;
-      flex-shrink: 0;
-    }
-    .progress-fill {
-      height: 100%;
-      background: linear-gradient(90deg, #3b82f6, #10b981);
-      width: 0%;
-      transition: width 0.25s ease;
-    }
+    .progress-track { height: 4px; background: #1e293b; width: 100%; flex-shrink: 0; }
+    .progress-fill { height: 100%; background: linear-gradient(90deg, #3b82f6, #10b981); width: 0%; transition: width 0.25s ease; }
 
-    /* 슬라이드 스테이지 */
     main {
       flex: 1;
       display: flex;
       align-items: center;
       justify-content: center;
-      padding: 18px 24px;
+      padding: 16px 24px;
       overflow: hidden;
     }
     .slide {
       display: none;
       width: 100%;
-      max-width: 1240px;
+      max-width: 1260px;
       height: 100%;
-      max-height: 760px;
+      max-height: 770px;
       background: var(--card);
       color: var(--text);
       border-radius: 18px;
       box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
-      padding: 32px 40px 26px;
+      padding: 28px 36px 22px;
       flex-direction: column;
       overflow-y: auto;
-      animation: fadeIn 0.22s ease;
+      animation: fadeIn 0.2s ease;
     }
     .slide.active { display: flex; }
-    @keyframes fadeIn {
-      from { opacity: 0; transform: translateY(6px); }
-      to { opacity: 1; transform: translateY(0); }
-    }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
 
-    /* 표지 슬라이드 */
     .slide.cover {
       background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 58%, #065f46 100%);
       color: #ffffff;
       justify-content: center;
       align-items: flex-start;
-      padding: 56px 64px;
+      padding: 52px 62px;
     }
     .cover-tag {
       background: rgba(255, 255, 255, 0.14);
@@ -134,157 +93,78 @@
       margin-bottom: 18px;
       color: #bfdbfe;
     }
-    .cover h1 {
-      font-size: 42px;
-      line-height: 1.24;
-      margin-bottom: 16px;
-      letter-spacing: -0.6px;
-    }
-    .cover p {
-      font-size: 18px;
-      line-height: 1.6;
-      color: #dbeafe;
-      max-width: 820px;
-      margin-bottom: 30px;
-    }
-    .badge-row {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 14px;
-    }
+    .cover h1 { font-size: 40px; line-height: 1.25; margin-bottom: 16px; letter-spacing: -0.6px; }
+    .cover p { font-size: 17px; line-height: 1.65; color: #dbeafe; max-width: 860px; margin-bottom: 28px; }
+    .badge-row { display: flex; flex-wrap: wrap; gap: 14px; }
     .metric-badge {
       background: rgba(15, 23, 42, 0.55);
       border: 1px solid rgba(255, 255, 255, 0.22);
       border-radius: 12px;
-      padding: 14px 20px;
-      min-width: 195px;
+      padding: 14px 18px;
+      min-width: 210px;
     }
     .metric-badge .label { font-size: 12px; color: #93c5fd; margin-bottom: 4px; }
-    .metric-badge .val { font-size: 22px; font-weight: 800; color: #ffffff; }
+    .metric-badge .val { font-size: 21px; font-weight: 800; color: #ffffff; }
 
-    /* 일반 슬라이드 헤더 */
     .slide-header {
       display: flex;
-      align-items: baseline;
+      align-items: center;
       justify-content: space-between;
       border-bottom: 2px solid var(--border);
-      padding-bottom: 10px;
-      margin-bottom: 18px;
+      padding-bottom: 9px;
+      margin-bottom: 15px;
       flex-shrink: 0;
     }
-    .slide-header h2 {
-      font-size: 24px;
-      font-weight: 800;
-      color: #0f172a;
-      letter-spacing: -0.4px;
-    }
-    .slide-header .chip {
-      font-size: 12px;
-      font-weight: 700;
-      padding: 4px 10px;
-      border-radius: 999px;
-      background: #dbeafe;
-      color: #1d4ed8;
-    }
+    .slide-header h2 { font-size: 22px; font-weight: 800; color: #0f172a; letter-spacing: -0.4px; }
+    .chip { font-size: 12px; font-weight: 700; padding: 4px 11px; border-radius: 999px; background: #dbeafe; color: #1d4ed8; }
+    .chip.green { background: #d1fae5; color: #047857; }
+    .chip.purple { background: #ede9fe; color: #6d28d9; }
 
-    /* 레이아웃 유틸 */
-    .grid-2 {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 20px;
-      flex: 1;
-      min-height: 0;
-    }
-    .grid-2-wide {
-      display: grid;
-      grid-template-columns: 1.35fr 1fr;
-      gap: 20px;
-      flex: 1;
-      min-height: 0;
-    }
-    .stack {
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
-    }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; flex: 1; min-height: 0; }
+    .grid-2-wide { display: grid; grid-template-columns: 1.35fr 1fr; gap: 16px; flex: 1; min-height: 0; }
+    .stack { display: flex; flex-direction: column; gap: 11px; }
 
-    /* 박스/카드 */
     .box {
       background: #ffffff;
       border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 14px 16px;
+      border-radius: 11px;
+      padding: 12px 15px;
     }
     .box.blue { background: #eff6ff; border-color: #bfdbfe; }
     .box.green { background: #ecfdf5; border-color: #a7f3d0; }
     .box.amber { background: #fffbeb; border-color: #fde68a; }
     .box.red { background: #fef2f2; border-color: #fecaca; }
-    .box h3 {
-      font-size: 15px;
-      font-weight: 800;
-      margin-bottom: 8px;
-      color: #0f172a;
-    }
-    .box ul {
-      padding-left: 18px;
-      font-size: 13.5px;
-      line-height: 1.62;
-      color: #1e293b;
-    }
-    .box li { margin-bottom: 4px; }
-    .box p {
-      font-size: 13.5px;
-      line-height: 1.62;
-      color: #1e293b;
-    }
+    .box h3 { font-size: 14.5px; font-weight: 800; margin-bottom: 6px; color: #0f172a; }
+    .box ul { padding-left: 18px; font-size: 13px; line-height: 1.58; color: #1e293b; }
+    .box li { margin-bottom: 3px; }
+    .box p { font-size: 13px; line-height: 1.58; color: #1e293b; }
 
-    /* 이미지 컨테이너 */
     .img-wrap {
       background: #ffffff;
       border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 8px;
+      border-radius: 11px;
+      padding: 7px;
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
       overflow: hidden;
     }
-    .img-wrap img {
-      max-width: 100%;
-      max-height: 410px;
-      object-fit: contain;
-      cursor: zoom-in;
-      border-radius: 6px;
-    }
+    .img-wrap img { max-width: 100%; max-height: 390px; object-fit: contain; cursor: zoom-in; border-radius: 6px; }
     .img-wrap.tall img { max-height: 490px; }
-    .img-caption {
-      margin-top: 6px;
-      font-size: 11.5px;
-      color: var(--muted);
-    }
+    .img-caption { margin-top: 5px; font-size: 11.5px; color: var(--muted); text-align: center; }
 
-    /* 표 */
     table {
       width: 100%;
       border-collapse: collapse;
-      font-size: 13px;
+      font-size: 12.6px;
       background: #ffffff;
       border-radius: 10px;
       overflow: hidden;
       border: 1px solid var(--border);
     }
-    th, td {
-      padding: 8px 10px;
-      border-bottom: 1px solid var(--border);
-      text-align: left;
-      line-height: 1.45;
-    }
-    th {
-      background: #f1f5f9;
-      font-weight: 800;
-      color: #0f172a;
-    }
+    th, td { padding: 7px 9px; border-bottom: 1px solid var(--border); text-align: left; line-height: 1.42; }
+    th { background: #f1f5f9; font-weight: 800; color: #0f172a; }
     tr:last-child td { border-bottom: none; }
     .hl-green { color: #047857; font-weight: 800; }
     .hl-red { color: #b91c1c; font-weight: 800; }
@@ -295,10 +175,9 @@
       padding: 1px 5px;
       border-radius: 4px;
       font-family: Consolas, "Courier New", monospace;
-      font-size: 12.5px;
+      font-size: 12px;
     }
 
-    /* 하단 팁 바 */
     footer {
       height: 34px;
       background: #0b1120;
@@ -312,28 +191,20 @@
       flex-shrink: 0;
     }
 
-    /* 이미지 확대 모달 */
     #zoomModal {
       display: none;
       position: fixed;
       inset: 0;
-      background: rgba(2, 6, 23, 0.9);
+      background: rgba(2, 6, 23, 0.92);
       z-index: 999;
       align-items: center;
       justify-content: center;
-      padding: 28px;
+      padding: 24px;
       cursor: zoom-out;
     }
     #zoomModal.open { display: flex; }
-    #zoomModal img {
-      max-width: 96vw;
-      max-height: 92vh;
-      border-radius: 10px;
-      background: #ffffff;
-      padding: 8px;
-    }
+    #zoomModal img { max-width: 96vw; max-height: 92vh; border-radius: 10px; background: #ffffff; padding: 8px; }
 
-    /* 목차 드로어 */
     #tocModal {
       display: none;
       position: fixed;
@@ -348,22 +219,14 @@
       background: #0f172a;
       border: 1px solid #334155;
       border-radius: 14px;
-      width: 560px;
+      width: 600px;
       max-width: 92vw;
-      max-height: 82vh;
+      max-height: 84vh;
       overflow-y: auto;
       padding: 20px 24px;
     }
     .toc-panel h3 { margin-bottom: 12px; font-size: 16px; color: #93c5fd; }
-    .toc-item {
-      padding: 9px 12px;
-      border-radius: 8px;
-      cursor: pointer;
-      font-size: 13.5px;
-      color: #e2e8f0;
-      display: flex;
-      gap: 10px;
-    }
+    .toc-item { padding: 8px 12px; border-radius: 8px; cursor: pointer; font-size: 13px; color: #e2e8f0; display: flex; gap: 10px; }
     .toc-item:hover { background: #1e293b; }
     .toc-item.current { background: #1d4ed8; color: #ffffff; font-weight: 700; }
   </style>
@@ -371,11 +234,11 @@
 <body>
 
 <header>
-  <div class="brand">🎓 코디세이 A6-02 | 3개월 차 주니어 완전정복 프레젠테이션</div>
+  <div class="brand">🎓 코디세이 A6-02 | Part 1(CNN) → Part 2(RNN·LSTM·GRU) 완전정복 PPT</div>
   <div class="controls">
     <button onclick="toggleToc()">📑 목차 (M)</button>
     <button onclick="prevSlide()">◀ 이전</button>
-    <span class="page-indicator" id="pageIndicator">1 / 14</span>
+    <span class="page-indicator" id="pageIndicator">1 / 15</span>
     <button onclick="nextSlide()">다음 ▶</button>
     <button onclick="toggleFullscreen()">⛶ 전체화면 (F)</button>
   </div>
@@ -384,416 +247,418 @@
 
 <main>
   <!-- SLIDE 1: 표지 -->
-  <section class="slide cover active" data-title="표지 — AI 모델 성능 진단 & 개선 완전정복">
-    <div class="cover-tag">코디세이 A6-02 · 3개월 차 주니어 눈높이 이론 & 실습 가이드</div>
-    <h1>AI 모델 성능 진단 및 개선<br/>완전정복 프레젠테이션</h1>
+  <section class="slide cover active" data-title="01. 표지 — Part 1(CNN) & Part 2(RNN·LSTM·GRU) 완전정복">
+    <div class="cover-tag">코디세이 A6-02 · 3개월 차 주니어 눈높이 이론 · 수식 · 실험 완전정복</div>
+    <h1>AI 모델 성능 진단 및 개선<br/>Part 1. CNN ➔ Part 2. RNN · LSTM · GRU</h1>
     <p>
-      <strong>Few-shot 이미지 전이 학습(CNN / ResNet18)</strong>과 <strong>시계열 주가 예측(LSTM / GRU)</strong>을 통해<br/>
-      이론 원리 · 수식 해부 · 차트 해독 · 오차 분석 · Data Leakage 방어까지 한 번에 정리합니다.
+      <strong>Part 1 (슬라이드 2~7)</strong>: CNN 기본 원리 ➔ 우리가 만든 Few-shot 모델 ➔ 4가지 학습 방식 & 정답률 차이 ➔ Improved Fine-tuning 4대 처방<br/>
+      <strong>Part 2 (슬라이드 8~15)</strong>: RNN 기본 & <code>tanh</code> 기울기 소실 ➔ LSTM 극복 & 2층 구조 ➔ GRU 비교 ➔ Vanilla vs Delta & <code>MinMaxScaler</code> 문제
     </p>
     <div class="badge-row">
       <div class="metric-badge">
-        <div class="label">트랙 A (꽃 30장 Few-shot)</div>
+        <div class="label">Part 1 · Few-shot 꽃 8종 (30장)</div>
         <div class="val">56.0% → 95.6%</div>
       </div>
       <div class="metric-badge">
-        <div class="label">오차 분석 교정 성과</div>
+        <div class="label">Part 1 · 오차 분석 교정</div>
         <div class="val">38 / 49건 교정</div>
       </div>
       <div class="metric-badge">
-        <div class="label">트랙 B (AAPL 6년 일봉)</div>
+        <div class="label">Part 2 · AAPL 6년 시계열</div>
         <div class="val">RMSE $12.29 → $4.14</div>
       </div>
       <div class="metric-badge">
-        <div class="label">시계열 누수 방지 & 테스트</div>
-        <div class="val">누수 0% · 12/12 PASS</div>
+        <div class="label">누수 0% & 자동 검증</div>
+        <div class="val">12/12 TEST PASS</div>
       </div>
     </div>
   </section>
 
-  <!-- SLIDE 2: 전체 아키텍처 -->
-  <section class="slide" data-title="전체 아키텍처 & 4단계 성능 개선 사이클">
+  <!-- SLIDE 2: [1번] CNN 기본 이론 -->
+  <section class="slide" data-title="02. [1번] CNN 기본 이론 — 합성곱(Convolution) & MaxPool">
     <div class="slide-header">
-      <h2>1. 전체 아키텍처 & 4단계 성능 개선 사이클</h2>
-      <span class="chip">Overview</span>
+      <h2>1. CNN 기본 이론: 합성곱(곱하고 더하기) & MaxPool</h2>
+      <span class="chip">Part 1 · CNN 이론</span>
     </div>
     <div class="stack" style="flex:1;">
       <div class="img-wrap">
-        <img src="../diagrams/01_overall_pipeline.png" alt="전체 파이프라인" onclick="zoomImg(this)" />
-        <div class="img-caption">클릭하면 이미지를 크게 확대할 수 있습니다.</div>
-      </div>
-      <div class="box blue">
-        <h3>💡 도메인이 달라도 똑같이 통하는 실무 4단계 공식</h3>
-        <p><strong>① 베이스라인 먼저 세우기</strong>(Scratch CNN / 4대 통계모델) ➔ <strong>② 딥러닝 적용</strong>(ResNet18 / LSTM·GRU) ➔ <strong>③ 병목 진단</strong>(Bias/Variance · 오차 분석 36건) ➔ <strong>④ 맞춤 개선 & 수치 증명</strong></p>
-      </div>
-    </div>
-  </section>
-
-  <!-- SLIDE 3: CNN vs RNN 기초 원리 -->
-  <section class="slide" data-title="CNN vs RNN — 왜 이미지는 CNN, 주가는 RNN인가?">
-    <div class="slide-header">
-      <h2>2. CNN vs RNN 기초 원리 (합성곱 · MaxPool · 순서)</h2>
-      <span class="chip">기초 이론 1</span>
-    </div>
-    <div class="grid-2-wide">
-      <div class="img-wrap tall">
-        <img src="../diagrams/05_cnn_vs_rnn_intuition.png" alt="CNN vs RNN 차이" onclick="zoomImg(this)" />
-        <div class="img-caption">이미지(2D 공간 격자) vs 시계열(1D 시간 순서)</div>
-      </div>
-      <div class="stack">
-        <div class="box blue">
-          <h3>🔎 CNN: 돋보기(합성곱) + MaxPool</h3>
-          <ul>
-            <li><strong>합성곱(곱하고 더하기)</strong>: <code>3×3</code> 필터 <code>[[-1,0,+1]×3]</code>를 어두운 배경(10)과 밝은 꽃잎(200) 경계에 올리면 <code>+570</code> → "세로 경계선 발견!"</li>
-            <li><strong>MaxPool (PCA가 아님!)</strong>: <code>2×2</code> 칸(4개) 중 <strong>최댓값 1개만 남김</strong> (<code>[[1,8],[3,2]] → 8</code>). 크기가 정확히 절반(<code>160→80</code>)으로 압축!</li>
-          </ul>
-        </div>
-        <div class="box amber">
-          <h3>⚠️ 혼동 주의: 이미지 증강 vs 시계열 셔플</h3>
-          <ul>
-            <li>꽃 사진은 뒤집어도 장미 → <strong>이미지 증강은 보약!</strong></li>
-            <li>주가는 어제·오늘 순서를 섞으면 인과 파괴 → <strong>시계열 셔플 & 왜곡 증강 금지!</strong></li>
-          </ul>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <!-- SLIDE 4: 일반 RNN과 tanh 기울기 소실 -->
-  <section class="slide" data-title="일반 RNN의 한계 — tanh 함수와 기울기 소실">
-    <div class="slide-header">
-      <h2>3. 일반 RNN과 tanh 기울기 소실 (왜 과거를 까먹는가?)</h2>
-      <span class="chip">기초 이론 2</span>
-    </div>
-    <div class="stack" style="flex:1;">
-      <div class="img-wrap">
-        <img src="../diagrams/07_tanh_and_vanishing_gradient.png" alt="tanh 그래프와 기울기 소실" onclick="zoomImg(this)" />
-        <div class="img-caption">좌: 모든 숫자를 -1~+1로 가두는 S자 곡선 | 우: 미분(기울기)이 양 끝에서 0으로 소실</div>
+        <img src="../diagrams/10_cnn_conv_maxpool_example.png" alt="CNN 합성곱과 MaxPool 계산 예시" onclick="zoomImg(this)" />
+        <div class="img-caption">클릭하면 크게 확대됩니다 · 좌: 3×3 세로 경계 필터(+570 vs 0) | 우: 2×2 최댓값 압축(PCA가 아님!)</div>
       </div>
       <div class="grid-2">
         <div class="box blue">
-          <h3>📐 "섞는다"의 수식 (이동평균이 아님!)</h3>
-          <p><code>h_t = tanh(W_h·h_{t-1} + W_x·x_t + b)</code><br/>
-          학습되는 가중치로 어제 기억과 오늘 입력을 합친 뒤, 숫자 폭발을 막기 위해 <code>tanh</code>(-1~+1 울타리)에 통과시킵니다.</p>
+          <h3>🔎 합성곱(Convolution)이 뭔가요?</h3>
+          <p><code>3×3</code> 숫자 도장(필터)이 사진 위를 한 칸씩 밀며 <strong>같은 자리 픽셀과 곱해서 9개를 모두 더합니다</strong>. 이 9개 필터 숫자를 사람이 정하지 않고 <strong>역전파 학습으로 자동 완성</strong>하는 것이 CNN의 핵심입니다.</p>
         </div>
-        <div class="box red">
-          <h3>📉 기울기 소실 (Vanishing Gradient)</h3>
-          <p>역전파로 20일 전 가중치를 고치려면 1 미만인 <code>tanh</code> 미분값을 20번 곱해야 합니다.<br/>
-          <code>0.5²⁰ = 0.00000095 ≈ 0</code> → 과거 기억 학습 불가!</p>
+        <div class="box green">
+          <h3>🗜️ 계층적 특징 추출 (선 → 꽃잎 → 품종)</h3>
+          <p><code>Conv → ReLU(음수 제거) → MaxPool(2×2 최댓값, 크기 절반)</code>을 반복하며 <strong>1층(가로/세로선·색) → 2~3층(꽃잎·수술) → 마지막 Linear(8개 꽃 확률 투표)</strong> 순으로 추상화합니다.</p>
         </div>
       </div>
     </div>
   </section>
 
-  <!-- SLIDE 5: LSTM 내부 1스텝 흐름 -->
-  <section class="slide" data-title="LSTM 내부 1스텝 작동 흐름 (비서 3명 + 장기 고속도로)">
+  <!-- SLIDE 3: [2번] 우리가 만든 방식 -->
+  <section class="slide" data-title="03. [2번] 트랙 A: 우리가 만든 방식 (Few-shot 꽃 8종 파이프라인)">
     <div class="slide-header">
-      <h2>4. LSTM 내부 1스텝 작동 흐름 (장기 메모장 + 비서 3명)</h2>
-      <span class="chip">기초 이론 3</span>
+      <h2>2. 우리가 만든 방식: Few-shot 꽃 8종 전이 학습 파이프라인</h2>
+      <span class="chip">Part 1 · 프로젝트 설계</span>
     </div>
     <div class="stack" style="flex:1;">
       <div class="img-wrap">
-        <img src="../diagrams/08_lstm_step_by_step_flow.png" alt="LSTM 흐름도" onclick="zoomImg(this)" />
+        <img src="../diagrams/01_overall_pipeline.png" alt="전체 2-트랙 파이프라인" onclick="zoomImg(this)" />
       </div>
       <div class="grid-2">
-        <div class="box green">
-          <h3>💡 핵심 반전: 왜 LSTM은 과거가 안 죽는가?</h3>
-          <p>장기 고속도로(<code>C_t = f_t·C_{t-1} + i_t·C_cand</code>)에는 <strong><code>tanh</code>가 끼어 있지 않고 덧셈(+)으로 연결</strong>됩니다. 망각 게이트가 <code>0.98</code>이면 20일 뒤에도 <code>0.98²⁰ = 0.67</code>로 기울기가 쌩쌩하게 살아남습니다!</p>
-        </div>
-        <div class="box amber">
-          <h3>❓ 장기 기억 <code>2.0</code>이 2달러 오른다는 뜻인가요?</h3>
-          <p><strong>아닙니다!</strong> 실제 코드(<code>hidden=64</code>)에서는 64칸짜리 <strong>내부 암호 노트(잠재 특징)</strong>입니다. 20일째 최종 <code>h20</code>이 마지막 <code>Linear(64→1)</code>을 통과할 때 비로소 달러(<code>+$0.35</code>)로 번역됩니다.</p>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <!-- SLIDE 6: GRU 흐름 & 2층 Stacked 이유 -->
-  <section class="slide" data-title="GRU 2-게이트 흐름 & 왜 2층(num_layers=2)으로 쌓는가?">
-    <div class="slide-header">
-      <h2>5. GRU 2-게이트 흐름 & 2층(num_layers=2) 구조의 이유</h2>
-      <span class="chip">기초 이론 4</span>
-    </div>
-    <div class="grid-2-wide">
-      <div class="img-wrap tall">
-        <img src="../diagrams/09_gru_step_by_step_flow.png" alt="GRU 흐름도" onclick="zoomImg(this)" />
-        <div class="img-caption">장기·단기 노트를 1권(h)으로 합치고 비서 2명(리셋·업데이트)으로 경량화</div>
-      </div>
-      <div class="stack">
         <div class="box blue">
-          <h3>🏢 왜 1층이 아니라 2층으로 쌓을까?</h3>
+          <h3>🌸 데이터셋 & Few-shot 제약 설계</h3>
           <ul>
-            <li><strong>1층 (실무 대리)</strong>: 날것의 주가·거래량에서 <strong>단기·고주파 패턴</strong> 요약</li>
-            <li><strong>2층 (팀장)</strong>: 대리 메모 20장을 다시 읽어 <strong>복합·저주파 추세</strong> 추출 (비선형 함수 합성)</li>
-            <li><strong>실무 이점</strong>: PyTorch RNN은 2층 이상일 때만 층간 <code>Dropout(0.2)</code> 활성화!</li>
+            <li><strong>데이터</strong>: <code>Oxford Flowers 102</code> 중 시각적으로 헷갈리기 좋은 <strong>8개 꽃 품종</strong> 선별 (수련·연꽃·장미·히비스커스·페튜니아 등)</li>
+            <li><strong>분할</strong>: 클래스당 <strong>Train 30장(&lt; 50장 준수)</strong> / Validation 20장 / Test 60장 (총 240 / 160 / 480장)</li>
           </ul>
         </div>
-        <div class="box green">
-          <h3>⏱️ <code>h19</code>, <code>h20</code>은 미래 값인가요?</h3>
-          <p><strong>아닙니다!</strong> <code>h1~h20</code>은 모두 <strong>어제까지의 실제 과거 20일 데이터</strong>를 순서대로 읽으며 실시간 생성된 기억 요약본이고, 맨 끝 <code>h20 → Linear</code> 출력인 <code>Δy</code>가 비로소 내일(미래) 예측값입니다.</p>
+        <div class="box amber">
+          <h3>🖼️ ImageNet 규격 전처리 & 4단계 실험</h3>
+          <ul>
+            <li><strong>전처리</strong>: RGB 통일 → <code>160×160</code> 리사이즈 → ImageNet 평균/표준편차 <code>Normalize</code> (사전학습 색감 안경 맞추기)</li>
+            <li><strong>비교</strong>: <code>Scratch CNN</code> → <code>Linear Probing</code> → <code>Full Fine-tune</code> → <code>Improved Fine-tune</code></li>
+          </ul>
         </div>
       </div>
     </div>
   </section>
 
-  <!-- SLIDE 7: 트랙 A 전이 학습 & 동결 전략 -->
-  <section class="slide" data-title="트랙 A — Few-shot 전이 학습 & Layer Freezing 4종">
+  <!-- SLIDE 4: [3번] 학습 방식 4가지 차이 -->
+  <section class="slide" data-title="04. [3번] 학습 방식 4가지 차이 — Scratch vs 동결 vs 풀/부분 파인튜닝">
     <div class="slide-header">
-      <h2>6. 트랙 A: Few-shot 전이 학습 & 동결(Freezing) 4종 전략</h2>
-      <span class="chip">트랙 A · 비전</span>
+      <h2>3. 학습 방식 차이: 동결 vs Scratch vs 풀/부분 파인튜닝</h2>
+      <span class="chip">Part 1 · 학습 전략</span>
     </div>
     <div class="stack" style="flex:1;">
       <div class="img-wrap">
-        <img src="../diagrams/02_transfer_learning_freezing.png" alt="전이 학습 동결 전략" onclick="zoomImg(this)" />
+        <img src="../diagrams/02_transfer_learning_freezing.png" alt="Layer Freezing 전략 4종" onclick="zoomImg(this)" />
       </div>
-      <div class="box blue">
-        <h3>🤔 Scratch CNN vs Full Fine-tuning: 둘 다 "전체 학습"인데 뭐가 다른가요?</h3>
-        <p><strong>출발점이 완전히 다릅니다!</strong> <code>Scratch CNN</code>은 <strong>무작위 백지(0점)</strong>에서 출발해 꽃 30장으로 56.0%에 그쳤지만, <code>Full Fine-tuning</code>은 <strong>120만 장 ImageNet을 마스터한 베테랑(90점)</strong>에서 출발해 92.5%를 기록했습니다. 단, 30장뿐일 땐 4번처럼 <strong>하위층(선/색)은 동결하고 상위층(꽃잎)만 차등 학습률(1e-4 / 1e-3)로 푸는 것</strong>이 최선입니다!</p>
-      </div>
-    </div>
-  </section>
-
-  <!-- SLIDE 8: 트랙 A 4대 실험 비교표 -->
-  <section class="slide" data-title="트랙 A — 4대 실험 요인 차이 & 성능 점프 원인">
-    <div class="slide-header">
-      <h2>7. 트랙 A: 4대 실험 요인 비교 및 성능 점프 원인</h2>
-      <span class="chip">트랙 A · 실험 결과</span>
-    </div>
-    <div class="stack" style="flex:1; justify-content: space-between;">
       <table>
         <thead>
-          <tr>
-            <th>실험 모델</th>
-            <th>출발 가중치</th>
-            <th>학습 범위</th>
-            <th>학습률 (lr)</th>
-            <th>증강 / 정규화</th>
-            <th>Test 정확도</th>
-            <th>결과 원인 (진단)</th>
-          </tr>
+          <tr><th>학습 방식</th><th>① 출발점 (초기 가중치)</th><th>② 학습(수정) 범위</th><th>핵심 차이 & 일상 비유</th></tr>
         </thead>
         <tbody>
-          <tr>
-            <td><strong>1. Scratch CNN</strong></td>
-            <td>무작위 백지</td>
-            <td>전체 (9.4만)</td>
-            <td>1e-3</td>
-            <td>X / X</td>
-            <td class="hl-red">56.04%</td>
-            <td>240장으로 기초 시각 특징 학습 실패 (<strong>High Bias</strong>)</td>
-          </tr>
-          <tr>
-            <td><strong>2. Linear Probing</strong></td>
-            <td>ImageNet</td>
-            <td><code>fc</code>만 (4,104)</td>
-            <td>1e-3</td>
-            <td>X / X</td>
-            <td class="hl-blue">89.79%</td>
-            <td>사전학습 효과 +33.8%p! 단, 유사 꽃 미세 구분 한계</td>
-          </tr>
-          <tr>
-            <td><strong>3. Full Fine-tune</strong></td>
-            <td>ImageNet</td>
-            <td>전체 (1,118만)</td>
-            <td>5e-4 (단일)</td>
-            <td>X / X</td>
-            <td>92.50%</td>
-            <td>2에폭 만에 Train 99.6% 암기 (<strong>High Variance</strong>)</td>
-          </tr>
-          <tr>
-            <td><strong>4. Improved Fine-tune</strong></td>
-            <td>ImageNet</td>
-            <td><code>layer3~4</code>+<code>fc</code></td>
-            <td>차등 (1e-4 / 1e-3)</td>
-            <td><strong>4종 증강 + Dropout/WD</strong></td>
-            <td class="hl-green">95.63%</td>
-            <td>기초 시력 보존 + 과적합 차단 → <strong>Balanced! (+70.7% 향상)</strong></td>
-          </tr>
+          <tr><td><strong>1. Scratch CNN</strong></td><td><strong>무작위 백지 (0점)</strong></td><td>전체 (9.4만)</td><td>미술 초보가 꽃 30장만 보고 처음부터 독학</td></tr>
+          <tr><td><strong>2. Linear Probing</strong></td><td><strong>ImageNet ResNet18 (90점)</strong></td><td>백본 <strong>동결</strong>, <code>fc</code>만 (4,104)</td><td>베테랑의 눈은 얼려두고 마지막 이름표 8개만 암기</td></tr>
+          <tr><td><strong>3. Full Fine-tuning</strong></td><td><strong>ImageNet ResNet18 (90점)</strong></td><td><strong>전체 100%</strong> 해제 (1,118만)</td><td>Scratch와 달리 90점에서 출발! 단, 30장엔 과적합 위험</td></tr>
+          <tr><td><strong>4. Improved Fine-tune</strong></td><td><strong>ImageNet ResNet18 (90점)</strong></td><td>하위 동결, <code>layer3~4+fc</code>만</td><td>기초 시력(선/색) 보존 + 고급 감각만 <strong>차등 학습률(1e-4/1e-3)</strong></td></tr>
         </tbody>
       </table>
-      <div class="grid-2">
-        <div class="box green">
-          <h3>✨ 왜 차등 학습률을 썼나요?</h3>
-          <p>이미 똑똑한 백본(<code>layer3~4</code>)을 큰 보폭으로 흔들면 기존 지식이 파괴됩니다(<strong>Catastrophic Forgetting</strong>). 백본은 <code>1e-4</code>로 조심조심, 새 분류기(<code>fc</code>)는 <code>1e-3</code>으로 빠르게 학습시켰습니다.</p>
-        </div>
-        <div class="box amber">
-          <h3>✨ 정규화 2인방: Dropout & Weight Decay</h3>
-          <p><strong>Dropout(0.4)</strong>: 학습 때 뉴런 40%를 꺼 특정 색감 1개에 94% 과신하는 현상 차단!<br/>
-          <strong>Weight Decay(AdamW)</strong>: 릿지 회귀(<code>αΣw²</code>) 미분과 같은 뿌리로, 매 스텝 <code>|w|</code>를 0 쪽으로 깎는 과적합 브레이크!</p>
-        </div>
-      </div>
     </div>
   </section>
 
-  <!-- SLIDE 9: 편향/분산 진단 & Loss 차트 -->
-  <section class="slide" data-title="편향 vs 분산 진단 — 4개 Loss 차트 3줄 결론">
+  <!-- SLIDE 5: [4번] 학습 방식 차이에 따른 정답률 & Loss 차이 -->
+  <section class="slide" data-title="05. [4번] 학습 방식 차이에 따른 정답률(56%→95.6%) & Loss 진단">
     <div class="slide-header">
-      <h2>8. 편향(Bias) vs 분산(Variance) 진단 & Loss 차트 해독</h2>
-      <span class="chip">성능 진단</span>
+      <h2>4. 학습 방식 차이에 따른 정답률 & Loss 격차 원인 분석</h2>
+      <span class="chip">Part 1 · 성능 비교</span>
     </div>
     <div class="grid-2-wide">
       <div class="img-wrap tall">
         <img src="../outputs/train_val_loss_curves.png" alt="Train vs Validation Loss Curves" onclick="zoomImg(this)" />
-        <div class="img-caption">점선(--): Train Loss(연습문제) | 실선(-): Validation Loss(모의고사)</div>
-      </div>
-      <div class="stack">
-        <div class="box red">
-          <h3>1️⃣ 좌상단 결론 (High Bias)</h3>
-          <p><code>Scratch CNN</code>(빨강)은 점선(1.09)과 실선(1.36)이 둘 다 높음 → <strong>사전학습 도입 필수!</strong></p>
-        </div>
-        <div class="box amber">
-          <h3>2️⃣ 우상단 결론 (High Variance → Balanced)</h3>
-          <p><code>Full FT</code>(주황)는 2에폭 만에 점선 바닥·실선 요동(Gap=0.285). <code>Improved</code>(초록)는 증강+정규화로 두 선이 나란히 바닥 수렴(Val Loss <strong>0.1044</strong>)!</p>
-        </div>
-        <div class="box green">
-          <h3>3️⃣ 하단 결론 (시계열 조기 종료)</h3>
-          <p><code>Vanilla LSTM</code>은 내부 Loss만 낮아 보이지만 Test 신고가에서 붕괴. <code>Delta</code> 모델은 <strong>Early Stopping(patience=8)</strong>으로 9에폭에서 자동 종료해 1에폭 최적 가중치 복원!</p>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <!-- SLIDE 10: 오차 분석 36건 -->
-  <section class="slide" data-title="오차 분석 36건 — 틀린 사진을 보고 코드 4가지를 고쳤다">
-    <div class="slide-header">
-      <h2>9. 오차 분석 36건 & 맞춤 처방 (49건 중 38건 교정!)</h2>
-      <span class="chip">Error Analysis</span>
-    </div>
-    <div class="grid-2-wide">
-      <div class="img-wrap tall">
-        <img src="../outputs/misclassified_gallery.png" alt="오분류 이미지 갤러리 36건" onclick="zoomImg(this)" />
-        <div class="img-caption">Linear Probing 오분류 49건 중 앞의 36건(6×6 격자) 실제 육안 검수</div>
+        <div class="img-caption">상단 좌/우가 트랙 A Loss 곡선 (점선=Train, 실선=Validation)</div>
       </div>
       <div class="stack">
         <table>
           <thead>
-            <tr><th>실패 원인 태그</th><th>건수</th><th>비중</th><th>코드 수정 처방</th></tr>
+            <tr><th>모델</th><th>Test 정확도</th><th>진단</th></tr>
           </thead>
           <tbody>
-            <tr><td><strong>클래스 유사성</strong></td><td>16건</td><td class="hl-red">44.4%</td><td><code>layer3~4</code> 동결 해제</td></tr>
-            <tr><td><strong>배경/잡음</strong></td><td>9건</td><td>25.0%</td><td><code>RandomResizedCrop</code>+회전</td></tr>
-            <tr><td><strong>데이터 품질</strong></td><td>6건</td><td>16.7%</td><td><code>ColorJitter</code>(밝기/대비)</td></tr>
-            <tr><td><strong>모델 한계(과신)</strong></td><td>5건</td><td>13.9%</td><td><code>Dropout(0.4)</code>+<code>AdamW</code></td></tr>
-            <tr><td><strong>라벨 오류</strong></td><td>0건</td><td>0.0%</td><td>원본 라벨 정상 확인</td></tr>
+            <tr><td><strong>1. Scratch CNN</strong></td><td class="hl-red">56.04%</td><td>High Bias</td></tr>
+            <tr><td><strong>2. Linear Probing</strong></td><td class="hl-blue">89.79%</td><td>High Variance</td></tr>
+            <tr><td><strong>3. Full FT (Basic)</strong></td><td>92.50%</td><td>High Variance</td></tr>
+            <tr><td><strong>4. Improved FT</strong></td><td class="hl-green">95.63%</td><td><strong>Balanced!</strong></td></tr>
           </tbody>
         </table>
-        <div class="box green">
-          <h3>🔧 가중치를 손으로 고친 게 아닙니다!</h3>
-          <p>오답 패턴에 맞춰 <strong>동결 범위 · 4종 증강 · Dropout · 차등 AdamW</strong> 4가지 학습 규칙을 코드로 수정해 재학습한 결과, 기존 오분류 49건 중 <strong>38건(77.6%)이 정답으로 교정</strong>되었습니다!</p>
+        <div class="box red">
+          <h3>📉 왜 이런 차이가 났나요?</h3>
+          <ul>
+            <li><strong>Scratch(56%)</strong>: 240장으로 선·질감조차 못 배움 (Train·Val 둘 다 &gt; 1.0, <strong>과소적합</strong>)</li>
+            <li><strong>Linear Probing(89.8%)</strong>: 사전학습만으로 <strong>+33.8%p</strong> 점프! 단, 백본 고정으로 미세 구분 한계</li>
+            <li><strong>Full FT(92.5%)</strong>: 증강 없이 전체 해제 → 2에폭 만에 <code>Train 99.6%</code> 암기 (Gap=0.285 <strong>과적합</strong>)</li>
+            <li><strong>Improved(95.6%)</strong>: <strong>Val Loss 0.1044</strong>, Scratch 대비 <strong>+70.65% 상대 향상!</strong></li>
+          </ul>
         </div>
       </div>
     </div>
   </section>
 
-  <!-- SLIDE 11: 시계열 누수 방지 4대 원칙 -->
-  <section class="slide" data-title="트랙 B — 시계열 Data Leakage 방지 4대 원칙">
+  <!-- SLIDE 6: [5번-①] 오차 분석 36건 -->
+  <section class="slide" data-title="06. [5번-①] Improved Fine-tune의 출발점: 오분류 36장 육안 분석">
     <div class="slide-header">
-      <h2>10. 트랙 B: 시계열 Data Leakage(데이터 누수) 방지 4대 원칙</h2>
-      <span class="chip">트랙 B · 누수 방지</span>
+      <h2>5-①. 개선의 출발점: 오분류 사진 36장 직접 눈으로 보기</h2>
+      <span class="chip">Part 1 · 오차 분석</span>
     </div>
-    <div class="stack" style="flex:1;">
-      <div class="img-wrap">
-        <img src="../diagrams/04_timeseries_leakage_prevention.png" alt="시계열 누수 방지 4대 원칙" onclick="zoomImg(this)" />
+    <div class="grid-2-wide">
+      <div class="img-wrap tall">
+        <img src="../outputs/misclassified_gallery.png" alt="오분류 이미지 갤러리 36건" onclick="zoomImg(this)" />
+        <div class="img-caption">Linear Probing 오분류 49건 중 클래스 순회 앞 36장(6×6 격자) 실제 육안 검수</div>
       </div>
-      <div class="box blue">
-        <h3>🛡️ 코드 & 단위 테스트로 증명한 누수 0% 증거</h3>
-        <ul>
-          <li><strong>① 시간순 7:1:2 분할</strong>: <code>AAPL</code> 1,488일(2020~2025) 셔플 절대 금지 + 날짜 단조 증가 검증</li>
-          <li><strong>② Train-Only Fit</strong>: <code>MinMaxScaler.fit()</code>은 오직 Train(최고 $195.58)에만! Test 신고가($272)가 <code>1.546 (&gt; 1.0)</code>으로 나와야 누수 0% 증명!</li>
-          <li><strong>③④ Look-ahead 차단 & 인과 피쳐</strong>: 입력 <code>[t-20..t-1]</code> → 정답 <code>t</code> 엄격 분리 + 미래 행 변조 시 과거 피쳐 0% 변동 테스트 통과</li>
-        </ul>
+      <div class="stack">
+        <table>
+          <thead>
+            <tr><th>실패 원인 태그</th><th>건수</th><th>비중</th><th>대표 사례</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><strong>1. 클래스 유사성</strong></td><td>16건</td><td class="hl-red">44.4%</td><td>수련↔연꽃, 페튜니아↔히비스커스</td></tr>
+            <tr><td><strong>2. 배경/잡음</strong></td><td>9건</td><td>25.0%</td><td>#1 주황 배경 동화, #3 뒤쪽 붉은 꽃</td></tr>
+            <tr><td><strong>3. 데이터 품질</strong></td><td>6건</td><td>16.7%</td><td>#9·#32 저조도, #19 직사광선 과노출</td></tr>
+            <tr><td><strong>4. 모델 한계(과신)</strong></td><td>5건</td><td>13.9%</td><td>#13 붉은 수련을 <strong>94.2% 장미 오답!</strong></td></tr>
+            <tr><td><strong>5. 라벨 오류</strong></td><td>0건</td><td>0.0%</td><td>원본 라벨 정상 확인</td></tr>
+          </tbody>
+        </table>
+        <div class="box amber">
+          <h3>🎯 핵심 발견</h3>
+          <p><strong>감으로 튜닝하지 않고 틀린 사진 36장을 보니</strong>, 전체 오류의 <strong>69.4%가 유사성(44.4%) + 배경(25.0%)</strong>, 16.7%가 조명, 13.9%가 고신뢰도 과신임이 정확히 드러났습니다.</p>
+        </div>
       </div>
     </div>
   </section>
 
-  <!-- SLIDE 12: Vanilla LSTM 실패 vs Delta 성공 -->
-  <section class="slide" data-title="왜 Vanilla LSTM은 지고, Delta LSTM/GRU는 이겼는가?">
+  <!-- SLIDE 7: [5번-②] Improved Fine-tune 4가지 처방과 원리 -->
+  <section class="slide" data-title="07. [5번-②] Improved Fine-tune을 위해 뭘 했고 왜 했는가?">
     <div class="slide-header">
-      <h2>11. Vanilla LSTM 실패 vs Delta LSTM/GRU 성공 원리</h2>
-      <span class="chip">트랙 B · 핵심 원리</span>
+      <h2>5-②. Improved Fine-tune: 뭘 수정했고 왜 효과가 있었는가?</h2>
+      <span class="chip">Part 1 · 맞춤 처방</span>
+    </div>
+    <div class="stack" style="flex:1;">
+      <div class="img-wrap">
+        <img src="../diagrams/11_error_to_4actions.png" alt="오차 분석에서 4가지 처방으로" onclick="zoomImg(this)" />
+      </div>
+      <div class="grid-2">
+        <div class="box blue">
+          <h3>🛡️ Dropout(0.4)이 왜 '94% 과신'을 막나요?</h3>
+          <p>Dropout이 없으면 <strong>"붉은색 센서 1개(+10.0)"</strong>에 의존해 붉은 수련을 94% 장미로 착각합니다. 학습 때 뉴런 40%를 랜덤으로 끄면 <strong>꽃잎·수술·수면 등 여러 센서로 분산</strong>되어 다수결 견제가 작동합니다!</p>
+        </div>
+        <div class="box green">
+          <h3>⚖️ Weight Decay(AdamW)의 진짜 원리</h3>
+          <p>회귀분석 릿지(<code>αΣw²</code>) 벌금을 미분한 <code>α·w</code>와 같은 뿌리! 매 스텝 <code>-(lr × wd × w)</code>만큼 <strong>가중치 크기 <code>|w|</code>를 0 쪽으로 깎는 브레이크</strong>를 걸어 과적합을 막습니다. → <strong>49건 중 38건 교정!</strong></p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SLIDE 8: [6번] RNN 기본 설명 -->
+  <section class="slide" data-title="08. [6번] RNN 기본 설명 — 시간 순서 기억 & 가중합 수식">
+    <div class="slide-header">
+      <h2>6. RNN 기본 설명: 시간 순서 기억 & <code>tanh</code> 가중합</h2>
+      <span class="chip green">Part 2 · RNN 기초</span>
+    </div>
+    <div class="grid-2-wide">
+      <div class="img-wrap tall">
+        <img src="../diagrams/05_cnn_vs_rnn_intuition.png" alt="CNN vs RNN 차이" onclick="zoomImg(this)" />
+        <div class="img-caption">CNN(2D 공간 돋보기) vs RNN(1D 시간 순서 기억 수첩)</div>
+      </div>
+      <div class="stack">
+        <div class="box green">
+          <h3>📖 일반 RNN은 어떻게 작동하나요?</h3>
+          <ul>
+            <li>1일차 주가 → 기억 <code>h1</code> → 2일차 주가 + <code>h1</code> → <code>h2</code> → ... → 20일차 <code>h20</code>까지 <strong>하루씩 순서대로</strong> 읽습니다.</li>
+            <li><strong>수식 (이동평균이 아님!)</strong>: <code>h_t = tanh(W_h·h_{t-1} + W_x·x_t + b)</code></li>
+            <li>이동평균은 고정 비중(<code>1/n</code>)이지만, RNN은 <strong>가중치 W를 학습</strong>해 어제 기억과 오늘 입력의 비중을 스스로 정합니다.</li>
+          </ul>
+        </div>
+        <div class="box amber">
+          <h3>⚠️ 왜 시계열은 셔플(Shuffle)이 금지인가요?</h3>
+          <p>꽃 사진은 뒤집어도 장미지만, 주가는 어제→오늘 순서를 섞는 순간 <strong>"폭락 후 반등" 인과관계가 파괴</strong>됩니다. 그래서 <code>shuffle=False</code>를 엄격히 지킵니다.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SLIDE 9: [7번-①] RNN 약점(tanh & 기울기 소실) -->
+  <section class="slide" data-title="09. [7번-①] RNN의 약점 — tanh 포화와 기울기 소실">
+    <div class="slide-header">
+      <h2>7-①. 일반 RNN의 약점: <code>tanh</code> 구조와 기울기 소실</h2>
+      <span class="chip green">Part 2 · RNN 한계</span>
+    </div>
+    <div class="stack" style="flex:1;">
+      <div class="img-wrap">
+        <img src="../diagrams/07_tanh_and_vanishing_gradient.png" alt="tanh 그래프와 기울기 소실" onclick="zoomImg(this)" />
+        <div class="img-caption">좌: 어떤 숫자든 -1~+1 울타리에 가두는 S자 곡선 | 우: 미분(기울기)이 양 끝에서 0으로 증발</div>
+      </div>
+      <div class="grid-2">
+        <div class="box blue">
+          <h3>📈 <code>tanh</code>가 뭔가요? (삼각함수 tan 아님!)</h3>
+          <p><strong>하이퍼볼릭 탄젠트</strong>로, 20일간 숫자를 계속 더하고 곱할 때 숫자가 무한대로 폭발하지 않도록 <strong>항상 <code>-1 ~ +1</code> 울타리</strong>에 눌러주는 안전장치입니다.</p>
+        </div>
+        <div class="box red">
+          <h3>📉 왜 과거 기억이 사라지나요?</h3>
+          <p><code>tanh</code> 미분값은 <code>x=0</code>에서만 1.0이고 나머지는 항상 1 미만입니다. 20일 전 가중치를 고치려 역전파하면 <strong><code>0.5²⁰ = 0.00000095 ≈ 0</code></strong>으로 기울기가 증발해 과거 학습이 불가능해집니다!</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SLIDE 10: [7번-②] LSTM 극복 원리 & 내부 구조 -->
+  <section class="slide" data-title="10. [7번-②] LSTM 극복 원리 & 내부 구조 (그래프 + 숫자 예시)">
+    <div class="slide-header">
+      <h2>7-②. LSTM의 극복 원리 & 내부 1스텝 구조 (숫자 예시)</h2>
+      <span class="chip green">Part 2 · LSTM</span>
+    </div>
+    <div class="stack" style="flex:1;">
+      <div class="img-wrap">
+        <img src="../diagrams/08_lstm_step_by_step_flow.png" alt="LSTM 1스텝 흐름도" onclick="zoomImg(this)" />
+      </div>
+      <div class="grid-2">
+        <div class="box green">
+          <h3>🛣️ 핵심 반전: 장기 고속도로에는 <code>tanh</code>가 없다!</h3>
+          <p><code>C_t = f_t·C_{t-1} + i_t·C_cand</code> 경로는 <strong><code>tanh</code> 없이 덧셈(+)</strong>으로 이어집니다. 망각 게이트가 <code>0.98</code>이면 20일 역전파 뒤에도 <strong><code>0.98²⁰ = 0.67</code></strong>로 기울기가 살아남아 과거 가중치도 쌩쌩하게 학습됩니다!</p>
+        </div>
+        <div class="box amber">
+          <h3>🔐 장기 기억 <code>2.0</code>은 2달러인가요?</h3>
+          <p><strong>아닙니다!</strong> 실제 코드(<code>hidden=64</code>)에서는 64칸짜리 <strong>내부 암호 노트(상승 에너지·변동성 등 잠재 특징)</strong>이며, 20일째 <code>h20</code>이 마지막 <code>Linear(64→1)</code>을 통과할 때 비로소 달러(<code>+$0.35</code>)로 번역됩니다.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SLIDE 11: [8번] LSTM이 2층인 이유 -->
+  <section class="slide" data-title="11. [8번] 왜 LSTM/GRU를 2층(num_layers=2)으로 쌓았는가?">
+    <div class="slide-header">
+      <h2>8. 왜 LSTM / GRU를 2층(<code>num_layers=2</code>)으로 쌓았는가?</h2>
+      <span class="chip green">Part 2 · Stacked RNN</span>
+    </div>
+    <div class="stack" style="flex:1;">
+      <div class="img-wrap">
+        <img src="../diagrams/12_stacked_2layer_rnn.png" alt="2층 Stacked RNN 구조" onclick="zoomImg(this)" />
+      </div>
+      <div class="grid-2">
+        <div class="box blue">
+          <h3>🏢 직관 비유 + 실무 이유</h3>
+          <ul>
+            <li><strong>1층(대리)</strong>: 날것의 주가·거래량에서 <strong>단기·고주파 패턴</strong> 메모</li>
+            <li><strong>2층(팀장)</strong>: 대리 메모 20장을 다시 읽어 <strong>복합·저주파 추세</strong> 추출</li>
+            <li><strong>PyTorch 규칙</strong>: 2층 이상일 때만 층간 <code>Dropout(0.2)</code> 활성화!</li>
+          </ul>
+        </div>
+        <div class="box green">
+          <h3>📐 수학적 이유 & 5층 이상 안 쌓는 이유</h3>
+          <ul>
+            <li><strong>비선형 합성</strong>: <code>f₂(f₁(x))</code>로 적은 파라미터에 고차 곡면 표현 + 다중 시간 스케일 분업</li>
+            <li><strong>균형점</strong>: 데이터 1,041일에 5~10층 쌓으면 과적합 폭증 → <strong>L=2가 최적!</strong></li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SLIDE 12: [9번] GRU 설명 & GRU vs LSTM 비교 -->
+  <section class="slide" data-title="12. [9번] GRU 구조 설명 & GRU vs LSTM 핵심 비교">
+    <div class="slide-header">
+      <h2>9. GRU 구조 설명 & GRU vs LSTM 핵심 비교</h2>
+      <span class="chip green">Part 2 · GRU</span>
+    </div>
+    <div class="stack" style="flex:1;">
+      <div class="img-wrap">
+        <img src="../diagrams/09_gru_step_by_step_flow.png" alt="GRU 1스텝 흐름도" onclick="zoomImg(this)" />
+      </div>
+      <table>
+        <thead>
+          <tr><th>비교 항목</th><th>LSTM (3-게이트)</th><th>GRU (2-게이트 경량판)</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><strong>기억 노트 수</strong></td><td>2권 분리 (장기 메모장 <code>C_t</code> + 오늘 보고서 <code>h_t</code>)</td><td><strong>1권 통합</strong> (<code>h_t</code> 하나로 장기·단기 동시 처리)</td></tr>
+          <tr><td><strong>게이트(비서) 수</strong></td><td>3명 (망각 <code>f</code> · 입력 <code>i</code> · 출력 <code>o</code>)</td><td><strong>2명</strong> (리셋 <code>r</code> · 업데이트 <code>z</code>: 과거 <code>z</code> + 새 정보 <code>1-z</code>)</td></tr>
+          <tr><td><strong>속도 · 파라미터</strong></td><td>파라미터 많음 (초장기 시퀀스에 유리)</td><td><strong>LSTM 대비 약 25% 경량·빠름</strong></td></tr>
+          <tr><td><strong>본 실험 AAPL 성적</strong></td><td class="hl-green">MAE $2.737 / RMSE $4.1359 / MAPE 1.22%</td><td class="hl-green">MAE $2.743 / RMSE $4.1373 / MAPE 1.23% (사실상 동등!)</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- SLIDE 13: [10번] Vanilla LSTM vs Improved Delta LSTM/GRU -->
+  <section class="slide" data-title="13. [10번] Vanilla LSTM(Direct) vs Improved Delta LSTM/GRU">
+    <div class="slide-header">
+      <h2>10. Vanilla LSTM (Direct) vs Improved Delta LSTM/GRU</h2>
+      <span class="chip green">Part 2 · 타깃 혁신</span>
     </div>
     <div class="stack" style="flex:1;">
       <div class="img-wrap">
         <img src="../diagrams/06_delta_vs_direct_forecasting.png" alt="Direct vs Delta 예측 원리" onclick="zoomImg(this)" />
       </div>
+      <table>
+        <thead>
+          <tr><th>비교 항목</th><th>Vanilla LSTM (Direct Price)</th><th>Improved Delta LSTM / GRU</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><strong>예측 타깃</strong></td><td>정규화된 <strong>절대 종가 <code>y_t</code></strong> 직접 예측</td><td>전일 대비 <strong>일일 등락폭 <code>Δy = y_t - y_{t-1}</code></strong> 예측</td></tr>
+          <tr><td><strong>정규화 & 조기 종료</strong></td><td>없음 (35에폭 끝까지 학습)</td><td><code>Dropout(0.2)</code> + <code>Weight Decay(1e-4)</code> + <strong>Early Stopping(patience=8, 9에폭 종료)</strong></td></tr>
+          <tr><td><strong>왜 더 좋아졌나?</strong></td><td>Train 최고가 밖 Test 신고가에서 <strong>$255 천장 붕괴</strong></td><td>주가가 $100이든 $300이든 등락폭은 0 중심 <strong>정상 분포!</strong></td></tr>
+          <tr><td><strong>Test RMSE 결과</strong></td><td class="hl-red">$12.29 (모든 베이스라인보다 열세)</td><td class="hl-green">$4.14 (Vanilla 대비 -66.34% 절감, 전체 1위!)</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- SLIDE 14: [11번] MinMaxScaler 트레이닝에서 생긴 문제 -->
+  <section class="slide" data-title="14. [11번] MinMaxScaler Train-Only Fit에서 생긴 문제 & 해결">
+    <div class="slide-header">
+      <h2>11. <code>MinMaxScaler</code>를 Train에만 Fit했을 때 생긴 문제와 교훈</h2>
+      <span class="chip purple">Part 2 · 누수 방지 & 스케일 이탈</span>
+    </div>
+    <div class="stack" style="flex:1;">
+      <div class="img-wrap">
+        <img src="../diagrams/13_minmax_scaler_ceiling.png" alt="실제 AAPL MinMaxScaler 신고가 이탈" onclick="zoomImg(this)" />
+      </div>
       <div class="grid-2">
         <div class="box red">
-          <h3>❌ Vanilla LSTM (Direct Price, RMSE $12.29)</h3>
-          <p><strong>Test 신고가 대응력 붕괴!</strong> Train 최고가($195.58)로 만든 0~1 눈금만 학습해서, Test 신고가($260~$285)가 나오자 <strong>$255 천장에 막혀 $17~$25씩 하향 이탈</strong>했습니다.</p>
+          <h3>🚧 왜 문제가 생겼나요? (누수 방지의 역설)</h3>
+          <ul>
+            <li>Data Leakage를 막기 위해 <code>MinMaxScaler.fit()</code>은 <strong>반드시 Train(2020~2024 초, 최고 $195.58 = 1.0)에만</strong> 적용해야 합니다.</li>
+            <li>그런데 실전 Test(2025 말)에서 AAPL이 <strong>$272~$285 신고가</strong>를 뚫자 변환값이 <strong><code>1.546 ~ 1.63 (&gt; 1.0)</code></strong>으로 치솟았고, 0~1만 배운 Direct LSTM이 천장에 막혀 붕괴했습니다!</li>
+          </ul>
         </div>
         <div class="box green">
-          <h3>✅ Improved Delta LSTM/GRU (RMSE $4.14)</h3>
-          <p>절대 가격 대신 <strong>하루 등락폭(<code>Δy = y_t - y_{t-1}</code>)</strong>을 예측하면 주가가 $100이든 $300이든 분포가 0 부근으로 동일합니다(정상성 확보). 타깃만 바꿨는데 <strong>오차 -66.34% 절감!</strong></p>
+          <h3>✅ 올바른 해결책은? (절대 Test를 fit하지 말 것!)</h3>
+          <ul>
+            <li><strong>오답</strong>: 전체 데이터에 <code>fit()</code> → 미래 최고가를 훔쳐보는 치명적 누수!</li>
+            <li><strong>정답</strong>: <code>Train-Only fit</code>은 100% 유지하면서, 예측 대상을 <strong>차분(Delta 변화량)</strong>으로 전환 → 누수 0% + Test 신고가 완벽 대응!</li>
+          </ul>
         </div>
       </div>
     </div>
   </section>
 
-  <!-- SLIDE 13: 트랙 B 실제 결과 차트 -->
-  <section class="slide" data-title="트랙 B — 실제 AAPL 예측 곡선 & 베이스라인 정량 비교">
+  <!-- SLIDE 15: 마무리 (최종 결과 & 실전 시연) -->
+  <section class="slide" data-title="15. 마무리 — AAPL 실제 예측 · 베이스라인 비교 & 단계별 시연">
     <div class="slide-header">
-      <h2>12. 트랙 B: 실제 AAPL Test 예측 곡선 & 베이스라인 비교</h2>
-      <span class="chip">트랙 B · 정량 증명</span>
+      <h2>12. 최종 AAPL 예측 결과 · 베이스라인 비교 & 실전 시연</h2>
+      <span class="chip purple">Final Summary</span>
     </div>
     <div class="grid-2">
       <div class="img-wrap">
-        <img src="../outputs/ts_pred_vs_actual.png" alt="시계열 예측 vs 실제" onclick="zoomImg(this)" />
-        <div class="img-caption">상: 2025 말 신고가에서 빨간선(Vanilla) 붕괴 vs 초록선(GRU) 밀착</div>
+        <img src="../outputs/ts_pred_vs_actual.png" alt="실제 AAPL 예측 vs 실제" onclick="zoomImg(this)" />
+        <div class="img-caption">2025 말 신고가: 빨간선(Vanilla) $255 천장 vs 초록선(Delta GRU) 밀착</div>
       </div>
       <div class="img-wrap">
         <img src="../outputs/baseline_comparison_bar.png" alt="베이스라인 비교 막대" onclick="zoomImg(this)" />
-        <div class="img-caption">좌: 트랙 A 정확도(높을수록↑) | 우: 트랙 B RMSE(짧을수록↓)</div>
+        <div class="img-caption">트랙 A 정확도(56%→95.6%) & 트랙 B RMSE(SMA20 대비 -59.4%)</div>
       </div>
     </div>
-    <div class="box blue" style="margin-top:12px;">
-      <h3>📊 최우수 모델 <code>Improved LSTM (MAE $2.74 / RMSE $4.14 / MAPE 1.22%)</code> 개선율</h3>
-      <p>vs <strong>Vanilla LSTM</strong> <span class="hl-green">RMSE -66.34%</span> &nbsp;|&nbsp; vs <strong>SMA(20)</strong> <span class="hl-green">RMSE -59.41%</span> &nbsp;|&nbsp; vs <strong>EMA(0.3)</strong> <span class="hl-green">RMSE -31.28%</span> &nbsp;|&nbsp; vs <strong>LinearReg</strong> <span class="hl-green">RMSE -0.77%</span> &nbsp;|&nbsp; vs <strong>Naive</strong> <span class="hl-green">RMSE -0.06%</span></p>
-    </div>
-  </section>
-
-  <!-- SLIDE 14: 핵심 Q&A & 실전 시연 마무리 -->
-  <section class="slide" data-title="핵심 Q&A 4선 & 실전 단계별 시연 안내">
-    <div class="slide-header">
-      <h2>13. 초보자 핵심 Q&A 4선 & 실전 시연 요약</h2>
-      <span class="chip">Wrap-Up</span>
-    </div>
-    <div class="grid-2">
-      <div class="stack">
-        <div class="box blue">
-          <h3>Q1. Naive를 겨우 0.06% 이겼는데 실패 아닌가요?</h3>
-          <p>아닙니다! 주식 일봉은 랜덤워크라 Naive가 최강 기준선입니다. 누수 0%에서 SMA·EMA·Vanilla를 압도하고 Naive까지 미세하게 앞선 정직한 결과입니다.</p>
-        </div>
-        <div class="box green">
-          <h3>Q2. Dropout은 테스트할 때도 뉴런 40%를 끄나요?</h3>
-          <p>아닙니다! <code>model.train()</code>일 때만 40%를 끄고 공부하고, <code>model.eval()</code>(시험)에서는 100% 모든 뉴런을 다 켜고 예측합니다.</p>
-        </div>
-      </div>
-      <div class="stack">
-        <div class="box amber">
-          <h3>Q3. LSTM vs GRU 실무에선 뭘 쓰나요?</h3>
-          <p>성능이 거의 같다면($4.1359 vs $4.1373) 파라미터가 25% 적고 빠른 <strong>GRU</strong>가 가성비가 좋고, 수백 스텝 이상 매우 긴 시퀀스엔 <strong>LSTM</strong>을 고려합니다.</p>
-        </div>
-        <div class="box">
-          <h3>🎬 터미널에서 직접 단계별 시연 돌려보기</h3>
-          <p><code>.\.venv\Scripts\python.exe scripts/demo_inference.py</code><br/>
-          → CNN 4개 모델(<code>Rose 27% 오답 → 94.6% 정답</code>)과 RNN 3개 모델(<code>$254.92 → $272.74</code>)의 중간 과정을 실시간 확인할 수 있습니다!</p>
-        </div>
-      </div>
+    <div class="box blue" style="margin-top:11px;">
+      <h3>🎬 터미널 단계별 시연 명령어 (<code>.\.venv\Scripts\python.exe scripts/demo_inference.py</code>)</h3>
+      <p>
+        • <strong>CNN 4종 시연 (<code>Rose</code>)</strong>: Scratch 오답(27%) → Linear Probing 26% → Full FT 79.4% → <strong>Improved FT 94.6% 정답!</strong><br/>
+        • <strong>RNN 3종 시연 (<code>2025-12-30, 실제 $272.13</code>)</strong>: <code>Close_scaled=1.546</code> 확인 → Vanilla <strong>$254.92</strong>(오차 $17.22) vs Improved LSTM <strong>$272.85</strong>($0.71) vs Improved GRU <strong>$272.74</strong>(<strong>$0.61</strong>)!
+      </p>
     </div>
   </section>
 </main>
 
 <footer>
-  <div>키보드 단축키: <strong>← / →</strong> 또는 <strong>Space</strong> (이동) · <strong>M</strong> (목차) · <strong>F</strong> (전체화면) · <strong>이미지 클릭</strong> (확대)</div>
-  <div>codyssey-a6-02 · All Images via Relative Paths</div>
+  <div>단축키: <strong>← / →</strong> 또는 <strong>Space</strong> (이동) · <strong>M</strong> (목차) · <strong>F</strong> (전체화면) · <strong>이미지 클릭</strong> (확대)</div>
+  <div>codyssey-a6-02 · Part 1(CNN) & Part 2(RNN/LSTM/GRU) 15-Slide Deck</div>
 </footer>
 
-<!-- 이미지 확대 모달 -->
 <div id="zoomModal" onclick="this.classList.remove('open')">
   <img id="zoomTarget" src="" alt="확대 이미지" />
 </div>
 
-<!-- 목차 모달 -->
 <div id="tocModal" onclick="if(event.target===this) toggleToc()">
   <div class="toc-panel">
     <h3>📑 슬라이드 목차 (클릭하여 이동)</h3>
@@ -831,30 +696,21 @@
   function nextSlide() { goToSlide(current + 1); }
   function prevSlide() { goToSlide(current - 1); }
   function toggleToc() { tocModal.classList.toggle('open'); }
-
   function toggleFullscreen() {
-    if (!document.fullscreenElement) {
-      document.documentElement.requestFullscreen?.();
-    } else {
-      document.exitFullscreen?.();
-    }
+    if (!document.fullscreenElement) document.documentElement.requestFullscreen?.();
+    else document.exitFullscreen?.();
   }
-
   function zoomImg(el) {
     document.getElementById('zoomTarget').src = el.src;
     document.getElementById('zoomModal').classList.add('open');
   }
 
   document.addEventListener('keydown', (e) => {
-    if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'PageDown') {
-      e.preventDefault(); nextSlide();
-    } else if (e.key === 'ArrowLeft' || e.key === 'PageUp') {
-      e.preventDefault(); prevSlide();
-    } else if (e.key === 'f' || e.key === 'F') {
-      toggleFullscreen();
-    } else if (e.key === 'm' || e.key === 'M') {
-      toggleToc();
-    } else if (e.key === 'Escape') {
+    if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'PageDown') { e.preventDefault(); nextSlide(); }
+    else if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); prevSlide(); }
+    else if (e.key === 'f' || e.key === 'F') toggleFullscreen();
+    else if (e.key === 'm' || e.key === 'M') toggleToc();
+    else if (e.key === 'Escape') {
       document.getElementById('zoomModal').classList.remove('open');
       tocModal.classList.remove('open');
     }
